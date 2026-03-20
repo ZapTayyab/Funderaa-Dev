@@ -13,6 +13,7 @@ class InvestmentModel {
   final double amount;
   final InvestmentStatus status;
   final DateTime createdAt;
+  final String? startupLogoUrl;
 
   const InvestmentModel({
     required this.id,
@@ -25,6 +26,7 @@ class InvestmentModel {
     required this.amount,
     required this.status,
     required this.createdAt,
+    this.startupLogoUrl,
   });
 
   factory InvestmentModel.fromFirestore(DocumentSnapshot doc) {
@@ -40,6 +42,7 @@ class InvestmentModel {
       amount: (data['amount'] as num?)?.toDouble() ?? 0,
       status: _statusFromString(data['status'] as String?),
       createdAt: (data['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
+      startupLogoUrl: data['startupLogoUrl'] as String?,
     );
   }
 
@@ -61,5 +64,6 @@ class InvestmentModel {
         'amount': amount,
         'status': status.name,
         'createdAt': Timestamp.fromDate(createdAt),
+        if (startupLogoUrl != null) 'startupLogoUrl': startupLogoUrl,
       };
 }

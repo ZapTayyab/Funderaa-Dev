@@ -1,6 +1,8 @@
 import 'package:cloud_functions/cloud_functions.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import '../core/config/app_config.dart';
 import '../core/errors/app_exception.dart';
+import '../core/errors/error_handler.dart';
 
 class FunctionsService {
   FunctionsService._();
@@ -14,19 +16,50 @@ class FunctionsService {
   }
 
   static Future<Map<String, dynamic>> call(
-    String functionName, {
-    Map<String, dynamic>? data,
-  }) async {
-    try {
-      final callable = _functions.httpsCallable(functionName);
-      final result = await callable.call(data ?? {});
-      return Map<String, dynamic>.from(result.data as Map);
-    } on FirebaseFunctionsException catch (e) {
-      throw AppException.fromFunctions(e);
-    } catch (e) {
-      throw AppException.unknown();
+  String functionName, {
+  Map<String, dynamic>? data,
+}) async {
+  try {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) {
+      throw AppException(
+        message: 'Please log in to continue.',
+        code: 'unauthenticated',
+      );
     }
+
+    await user.getIdToken(true);
+
+    final callable = _functions.httpsCallable(
+      functionName,
+      options: HttpsCallableOptions(
+        timeout: const Duration(seconds: 30),
+      ),
+    );
+
+    final result = await callable.call(data ?? {});
+    return Map<String, dynamic>.from(result.data as Map);
+  } on FirebaseFunctionsException catch (e) {
+    // Log full details for debugging
+    ErrorHandler.log(
+      'Function $functionName failed — code: ${e.code} message: ${e.message} details: ${e.details}',
+    );
+    throw AppException(
+      message: e.message ?? 'Function call failed',
+      code: e.code,
+      originalError: e,
+    );
+  } on AppException {
+    rethrow;
+  } catch (e, stack) {
+    ErrorHandler.log(
+      'Function $functionName unexpected error: $e',
+      error: e,
+      stackTrace: stack,
+    );
+    throw AppException.unknown();
   }
+}
 
   // Named callable functions
   static Future<Map<String, dynamic>> createStartup(

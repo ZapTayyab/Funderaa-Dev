@@ -15,6 +15,7 @@ class FundingRoundModel {
   final DateTime createdAt;
   final DateTime updatedAt;
   final int investorCount;
+  final String? startupLogoUrl;
 
   const FundingRoundModel({
     required this.id,
@@ -30,6 +31,7 @@ class FundingRoundModel {
     required this.createdAt,
     required this.updatedAt,
     required this.investorCount,
+    this.startupLogoUrl,
   });
 
   double get progressPercent =>
@@ -55,6 +57,7 @@ class FundingRoundModel {
       createdAt: (data['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
       updatedAt: (data['updatedAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
       investorCount: data['investorCount'] as int? ?? 0,
+      startupLogoUrl: data['startupLogoUrl'] as String?,
     );
   }
 
@@ -71,5 +74,6 @@ class FundingRoundModel {
         'createdAt': Timestamp.fromDate(createdAt),
         'updatedAt': Timestamp.fromDate(updatedAt),
         'investorCount': investorCount,
+        if (startupLogoUrl != null) 'startupLogoUrl': startupLogoUrl,
       };
 }

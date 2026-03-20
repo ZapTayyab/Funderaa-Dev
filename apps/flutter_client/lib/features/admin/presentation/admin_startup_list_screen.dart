@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../domain/admin_notifier.dart';
-import '../../../core/constants/app_colors.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/constants/app_sizes.dart';
 import '../../../core/constants/app_strings.dart';
 import '../../../core/utils/formatters.dart';
@@ -11,6 +11,9 @@ import '../../../shared/models/startup_model.dart';
 import '../../../shared/widgets/empty_state_view.dart';
 import '../../../shared/widgets/error_view.dart';
 import '../../../shared/widgets/loading_indicator.dart';
+import '../../../shared/widgets/premium_card.dart';
+import '../../../shared/widgets/shimmer_loading.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 
 class AdminStartupListScreen extends ConsumerStatefulWidget {
   const AdminStartupListScreen({super.key});
@@ -81,8 +84,11 @@ class _MetricsBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: AppColors.primaryDark,
-      padding: const EdgeInsets.all(AppSizes.md),
+      decoration: BoxDecoration(
+        gradient: AppTheme.blockchainGradient,
+        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(20)),
+      ),
+      padding: const EdgeInsets.symmetric(vertical: 20, horizontal: AppSizes.md),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
         children: [
@@ -108,12 +114,17 @@ class _Metric extends StatelessWidget {
     return Column(
       children: [
         Text(value,
+            style: AppTheme.numeric.copyWith(
+                color: Colors.white,
+                fontWeight: FontWeight.w800,
+                fontSize: 20)),
+        Text(label.toUpperCase(),
             style: const TextStyle(
-                color: AppColors.white,
-                fontWeight: FontWeight.bold,
-                fontSize: 18)),
-        Text(label,
-            style: const TextStyle(color: AppColors.accent, fontSize: 12)),
+              color: Colors.white70,
+              fontSize: 10,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 0.5,
+            )),
       ],
     );
   }
@@ -126,7 +137,12 @@ class _PendingStartupsList extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(pendingStartupsAdminProvider);
     return async.when(
-      loading: () => const Center(child: LoadingIndicator()),
+      loading: () => ListView.separated(
+        padding: const EdgeInsets.all(AppSizes.md),
+        itemCount: 4,
+        separatorBuilder: (_, __) => const SizedBox(height: AppSizes.sm),
+        itemBuilder: (_, __) => const ShimmerCard(),
+      ),
       error: (e, _) => ErrorView(message: e.toString()),
       data: (startups) {
         if (startups.isEmpty) {
@@ -154,7 +170,12 @@ class _AllStartupsList extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(allStartupsAdminProvider);
     return async.when(
-      loading: () => const Center(child: LoadingIndicator()),
+      loading: () => ListView.separated(
+        padding: const EdgeInsets.all(AppSizes.md),
+        itemCount: 4,
+        separatorBuilder: (_, __) => const SizedBox(height: AppSizes.sm),
+        itemBuilder: (_, __) => const ShimmerCard(),
+      ),
       error: (e, _) => ErrorView(message: e.toString()),
       data: (startups) {
         if (startups.isEmpty) {
@@ -179,58 +200,108 @@ class _AdminStartupCard extends StatelessWidget {
   const _AdminStartupCard({required this.startup});
 
   Color get _statusColor => switch (startup.status) {
-        StartupStatus.approved => AppColors.success,
-        StartupStatus.rejected => AppColors.error,
-        StartupStatus.pending => AppColors.warning,
-        _ => AppColors.grey500,
+        StartupStatus.approved => AppTheme.success,
+        StartupStatus.rejected => AppTheme.error,
+        StartupStatus.pending => AppTheme.warning,
+        _ => AppTheme.textMuted,
       };
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: InkWell(
-        onTap: () => context.push('/admin/startups/${startup.id}'),
-        borderRadius: BorderRadius.circular(AppSizes.radiusLg),
-        child: Padding(
-          padding: const EdgeInsets.all(AppSizes.md),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(startup.name,
-                        style: Theme.of(context)
-                            .textTheme
-                            .titleSmall
-                            ?.copyWith(fontWeight: FontWeight.w600)),
-                    Text(startup.industry,
-                        style: const TextStyle(color: AppColors.grey500, fontSize: 12)),
-                    Text('by ${startup.founderName}',
-                        style: const TextStyle(color: AppColors.grey400, fontSize: 11)),
-                  ],
-                ),
+    return PremiumCard(
+      onTap: () => context.push('/admin/startups/${startup.id}'),
+      accentColor: _statusColor,
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(16),
+      child: Row(
+        children: [
+          Hero(
+            tag: 'startup_logo_${startup.id}',
+            child: Container(
+              width: 40,
+              height: 40,
+              margin: const EdgeInsets.only(right: 12),
+              decoration: BoxDecoration(
+                color: _statusColor.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(10),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: _statusColor.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(AppSizes.radiusFull),
-                ),
-                child: Text(
-                  startup.status.displayName,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: _statusColor,
+              child: startup.logoUrl != null
+                  ? ClipRRect(
+                      borderRadius: BorderRadius.circular(10),
+                      child: CachedNetworkImage(
+                        imageUrl: startup.logoUrl!,
+                        fit: BoxFit.cover,
+                        placeholder: (context, url) =>
+                            const ShimmerContainer(width: 40, height: 40),
+                        errorWidget: (context, url, error) => Icon(
+                          Icons.rocket_launch_rounded,
+                          color: _statusColor,
+                          size: 20,
+                        ),
+                      ),
+                    )
+                  : Icon(
+                      Icons.rocket_launch_rounded,
+                      color: _statusColor,
+                      size: 20,
+                    ),
+            ),
+          ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Hero(
+                  tag: 'startup_name_${startup.id}',
+                  child: Material(
+                    color: Colors.transparent,
+                    child: Text(
+                      startup.name,
+                      style: const TextStyle(
+                        color: AppTheme.textPrimary,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 14,
+                      ),
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(width: AppSizes.sm),
-              const Icon(Icons.chevron_right, color: AppColors.grey400),
-            ],
+                Text(
+                  startup.industry,
+                  style: const TextStyle(
+                    color: AppTheme.textMuted,
+                    fontSize: 12,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'by ${startup.founderName}',
+                  style: const TextStyle(
+                    color: AppTheme.textMuted,
+                    fontSize: 11,
+                    fontStyle: FontStyle.italic,
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              color: _statusColor.withOpacity(0.1),
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(color: _statusColor.withOpacity(0.2)),
+            ),
+            child: Text(
+              startup.status.displayName.toUpperCase(),
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w800,
+                color: _statusColor,
+                letterSpacing: 0.5,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

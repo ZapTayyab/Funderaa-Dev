@@ -23,18 +23,18 @@ class UserModel {
   });
 
   factory UserModel.fromFirestore(DocumentSnapshot doc) {
-    final data = doc.data() as Map<String, dynamic>;
-    return UserModel(
-      uid: doc.id,
-      email: data['email'] as String? ?? '',
-      displayName: data['displayName'] as String? ?? '',
-      photoUrl: data['photoUrl'] as String?,
-      role: UserRole.fromString(data['role'] as String?),
-      isVerified: data['isVerified'] as bool? ?? false,
-      createdAt: (data['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
-      updatedAt: (data['updatedAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
-    );
-  }
+  final data = doc.data() as Map<String, dynamic>;
+  return UserModel(
+    uid: data['uid'] as String? ?? doc.id,
+    email: data['email'] as String? ?? '',
+    displayName: data['displayName'] as String? ?? '',
+    role: UserRole.fromString(data['role'] as String?),
+    isVerified: data['isVerified'] as bool? ?? false,
+    photoUrl: data['photoUrl'] as String?,
+    createdAt: (data['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
+    updatedAt: (data['updatedAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
+  );
+}
 
   Map<String, dynamic> toFirestore() => {
         'email': email,

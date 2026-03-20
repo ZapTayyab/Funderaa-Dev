@@ -1,56 +1,100 @@
 import 'package:flutter/material.dart';
-import '../../core/constants/app_colors.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/constants/app_sizes.dart';
+import '../widgets/gradient_button.dart';
 
 class EmptyStateView extends StatelessWidget {
   final String title;
   final String? subtitle;
   final IconData icon;
-  final Widget? action;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+  final String? hint;
 
   const EmptyStateView({
     super.key,
     required this.title,
     this.subtitle,
     this.icon = Icons.inbox_outlined,
-    this.action,
+    this.actionLabel,
+    this.onAction,
+    this.hint,
   });
 
   @override
   Widget build(BuildContext context) {
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(AppSizes.xl),
+        padding: const EdgeInsets.all(Spacing.s8),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              icon,
-              size: AppSizes.iconXl * 1.5,
-              color: AppColors.grey300,
+            Container(
+              width: 80,
+              height: 80,
+              decoration: BoxDecoration(
+                color: AppTheme.surfaceVariant,
+                shape: BoxShape.circle,
+                border: Border.all(
+                    color: AppTheme.border),
+              ),
+              child: Icon(icon,
+                  size: 36, color: AppTheme.textMuted),
             ),
-            const SizedBox(height: AppSizes.md),
+            const SizedBox(height: 16),
             Text(
               title,
               textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    color: AppColors.grey600,
-                    fontWeight: FontWeight.w600,
-                  ),
+              style: const TextStyle(
+                color: AppTheme.textPrimary,
+                fontSize: 17,
+                fontWeight: FontWeight.w600,
+              ),
             ),
             if (subtitle != null) ...[
-              const SizedBox(height: AppSizes.xs),
+              const SizedBox(height: Spacing.s2),
               Text(
                 subtitle!,
                 textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: AppColors.grey400,
-                    ),
+                style: const TextStyle(
+                  color: SemanticColors.textSecondary,
+                  fontSize: 14,
+                ),
               ),
             ],
-            if (action != null) ...[
-              const SizedBox(height: AppSizes.lg),
-              action!,
+            if (hint != null) ...[
+              const SizedBox(height: Spacing.s3),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                    horizontal: Spacing.s4, vertical: Spacing.s2),
+                decoration: BoxDecoration(
+                  color: AppTheme.info.withOpacity(0.1),
+                  borderRadius:
+                      BorderRadius.circular(AppSizes.radiusSm),
+                  border: Border.all(
+                    color: AppTheme.info.withOpacity(0.3),
+                  ),
+                ),
+                child: Text(
+                  hint!,
+                  style: const TextStyle(
+                    color: AppTheme.info,
+                    fontSize: 12,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            ],
+            if (actionLabel != null && onAction != null) ...[
+              const SizedBox(height: Spacing.s5),
+              SizedBox(
+                width: 200,
+                child: GradientButton(
+                  label: actionLabel!,
+                  gradient: AppTheme.primaryGradient,
+                  onPressed: onAction,
+                ),
+              ),
             ],
           ],
         ),

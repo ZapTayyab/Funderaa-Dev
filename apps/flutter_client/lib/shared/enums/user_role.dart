@@ -1,20 +1,25 @@
 enum UserRole {
-  entrepreneur,
   investor,
-  admin,
-  pending;
+  entrepreneur,
+  admin;
+
+  static UserRole fromString(String? value) {
+    return switch (value) {
+      'entrepreneur' => UserRole.entrepreneur,
+      'admin' => UserRole.admin,
+      _ => UserRole.investor,
+    };
+  }
 
   String get displayName => switch (this) {
         UserRole.entrepreneur => 'Founder',
-        UserRole.investor => 'Investor',
         UserRole.admin => 'Admin',
-        UserRole.pending => 'Pending',
+        UserRole.investor => 'Investor',
       };
 
-  static UserRole fromString(String? value) => switch (value?.toLowerCase()) {
-        'entrepreneur' => UserRole.entrepreneur,
-        'investor' => UserRole.investor,
-        'admin' => UserRole.admin,
-        _ => UserRole.pending,
+  String get label => switch (this) {
+        UserRole.entrepreneur => 'entrepreneur',
+        UserRole.admin => 'admin',
+        UserRole.investor => 'investor',
       };
 }

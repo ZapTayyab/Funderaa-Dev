@@ -1,87 +1,128 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../data/admin_repository.dart';
-import '../../../core/errors/app_exception.dart';
-import '../../../core/errors/error_handler.dart';
+import '../../../services/firebase_service.dart';
 import '../../../shared/models/startup_model.dart';
+import '../../auth/domain/auth_notifier.dart';
+import '../../startups/domain/startup_notifier.dart';
+
+final allStartupsAdminProvider =
+    StreamProvider<List<StartupModel>>((ref) {
+  final auth = ref.watch(authNotifierProvider);
+  if (auth.isLoading || auth.user == null) return const Stream.empty();
+  return FirebaseService.firestore
+      .collection('startups')
+      .orderBy('createdAt', descending: true)
+      .snapshots()
+      .map((s) => s.docs.map(StartupModel.fromFirestore).toList());
+});
+
+final pendingStartupsAdminProvider =
+    StreamProvider<List<StartupModel>>((ref) {
+  final auth = ref.watch(authNotifierProvider);
+  if (auth.isLoading || auth.user == null) return const Stream.empty();
+  return ref.read(startupRepositoryProvider).watchPendingStartups();
+});
 
 class AdminState {
+  final bool isLoading;
   final bool isActing;
-  final AppException? error;
+  final String? error;
   final Map<String, dynamic>? metrics;
 
   const AdminState({
+    this.isLoading = false,
     this.isActing = false,
     this.error,
     this.metrics,
   });
 
   AdminState copyWith({
+    bool? isLoading,
     bool? isActing,
-    AppException? error,
+    String? error,
     Map<String, dynamic>? metrics,
-    bool clearError = false,
   }) {
     return AdminState(
+      isLoading: isLoading ?? this.isLoading,
       isActing: isActing ?? this.isActing,
-      error: clearError ? null : (error ?? this.error),
+      error: error,
       metrics: metrics ?? this.metrics,
     );
   }
 }
 
-final adminRepositoryProvider =
-    Provider<AdminRepository>((ref) => AdminRepository());
-
-final pendingStartupsAdminProvider = StreamProvider<List<StartupModel>>((ref) {
-  return ref.read(adminRepositoryProvider).watchPendingStartups();
-});
-
-final allStartupsAdminProvider = StreamProvider<List<StartupModel>>((ref) {
-  return ref.read(adminRepositoryProvider).watchAllStartups();
-});
-
-final adminNotifierProvider =
-    StateNotifierProvider<AdminNotifier, AdminState>((ref) {
-  return AdminNotifier(ref.read(adminRepositoryProvider));
-});
-
 class AdminNotifier extends StateNotifier<AdminState> {
-  final AdminRepository _repo;
+  AdminNotifier() : super(const AdminState());
 
-  AdminNotifier(this._repo) : super(const AdminState());
+  Future<void> loadMetrics() async {
+    state = state.copyWith(isLoading: true, error: null);
+    try {
+      final db = FirebaseService.firestore;
+      final users = await db.collection('users').get();
+      final startups = await db.collection('startups').get();
+      final pending = await db
+          .collection('startups')
+          .where('status', isEqualTo: 'pending')
+          .get();
+      final investments = await db.collection('investments').get();
+
+      double totalRaised = 0;
+      for (final doc in investments.docs) {
+        totalRaised += (doc.data()['amount'] as num?)?.toDouble() ?? 0;
+      }
+
+      state = state.copyWith(
+        isLoading: false,
+        metrics: {
+          'totalUsers': users.size,
+          'totalStartups': startups.size,
+          'pendingStartups': pending.size,
+          'totalRaised': totalRaised,
+        },
+      );
+    } catch (e) {
+      state = state.copyWith(isLoading: false, error: e.toString());
+    }
+  }
 
   Future<void> approveStartup(String startupId, {String? note}) async {
-    state = state.copyWith(isActing: true, clearError: true);
+    state = state.copyWith(isActing: true, error: null);
     try {
-      await _repo.moderateStartup(
-          startupId: startupId, action: 'approve', note: note);
+      await FirebaseService.firestore
+          .collection('startups')
+          .doc(startupId)
+          .update({
+        'status': 'approved',
+        'rejectionReason': null,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
       state = state.copyWith(isActing: false);
-    } catch (e, stack) {
-      final err = ErrorHandler.handle(e, stack);
-      state = state.copyWith(isActing: false, error: err);
+    } catch (e) {
+      state = state.copyWith(isActing: false, error: e.toString());
       rethrow;
     }
   }
 
   Future<void> rejectStartup(String startupId, {String? note}) async {
-    state = state.copyWith(isActing: true, clearError: true);
+    state = state.copyWith(isActing: true, error: null);
     try {
-      await _repo.moderateStartup(
-          startupId: startupId, action: 'reject', note: note);
+      await FirebaseService.firestore
+          .collection('startups')
+          .doc(startupId)
+          .update({
+        'status': 'rejected',
+        'rejectionReason': note,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
       state = state.copyWith(isActing: false);
-    } catch (e, stack) {
-      final err = ErrorHandler.handle(e, stack);
-      state = state.copyWith(isActing: false, error: err);
+    } catch (e) {
+      state = state.copyWith(isActing: false, error: e.toString());
       rethrow;
     }
   }
-
-  Future<void> loadMetrics() async {
-    try {
-      final data = await _repo.getPlatformMetrics();
-      state = state.copyWith(metrics: data);
-    } catch (e, stack) {
-      ErrorHandler.log('Metrics load failed', error: e, stackTrace: stack);
-    }
-  }
 }
+
+final adminNotifierProvider =
+    StateNotifierProvider<AdminNotifier, AdminState>(
+  (ref) => AdminNotifier(),
+);

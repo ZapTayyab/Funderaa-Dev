@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../core/constants/app_colors.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/constants/app_sizes.dart';
 
 class AppCard extends StatelessWidget {
@@ -21,7 +21,7 @@ class AppCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
-      color: color ?? AppColors.white,
+      color: color ?? AppTheme.surface,
       elevation: elevation ?? AppSizes.elevationSm,
       child: InkWell(
         onTap: onTap,

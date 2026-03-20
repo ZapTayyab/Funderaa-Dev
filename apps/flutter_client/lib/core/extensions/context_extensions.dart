@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../constants/app_colors.dart';
+import '../theme/app_theme.dart';
 
 extension ContextExtensions on BuildContext {
   ThemeData get theme => Theme.of(this);
@@ -17,7 +17,7 @@ extension ContextExtensions on BuildContext {
     ScaffoldMessenger.of(this).showSnackBar(
       SnackBar(
         content: Text(message),
-        backgroundColor: isError ? AppColors.error : AppColors.success,
+        backgroundColor: isError ? AppTheme.error : AppTheme.success,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(8),
@@ -46,7 +46,7 @@ extension ContextExtensions on BuildContext {
           ),
           ElevatedButton(
             style: isDanger
-                ? ElevatedButton.styleFrom(backgroundColor: AppColors.error)
+                ? ElevatedButton.styleFrom(backgroundColor: AppTheme.error)
                 : null,
             onPressed: () => Navigator.of(context).pop(true),
             child: Text(

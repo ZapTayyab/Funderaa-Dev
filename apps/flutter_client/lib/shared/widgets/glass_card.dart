@@ -1,6 +1,6 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
-import '../../core/constants/app_colors.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/constants/app_sizes.dart';
 
 class GlassCard extends StatelessWidget {
@@ -27,10 +27,10 @@ class GlassCard extends StatelessWidget {
         filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
         child: Container(
           decoration: BoxDecoration(
-            color: color ?? AppColors.white.withOpacity(0.15),
+            color: color ?? Colors.white.withOpacity(0.15),
             borderRadius: BorderRadius.circular(borderRadius ?? AppSizes.radiusXl),
             border: Border.all(
-              color: AppColors.white.withOpacity(0.3),
+              color: Colors.white.withOpacity(0.3),
               width: 1.5,
             ),
           ),

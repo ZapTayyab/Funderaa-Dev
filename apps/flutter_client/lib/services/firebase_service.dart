@@ -5,11 +5,11 @@ import 'package:cloud_functions/cloud_functions.dart';
 class FirebaseService {
   FirebaseService._();
 
-  static Future<void> init() async {
-  if (AppConfig.instance.useEmulator) {
-    await FirebaseAuth.instance.useAuthEmulator('localhost', 9099);
-    FirebaseFirestore.instance.useFirestoreEmulator('localhost', 8080);
-    FirebaseFunctions.instance.useFunctionsEmulator('localhost', 5001);
+  static Future<void> ensureAuthReady() async {
+  final user = FirebaseAuth.instance.currentUser;
+  if (user != null) {
+    // Force refresh token so Firestore rules can verify it
+    await user.getIdToken(true);
   }
 }
 

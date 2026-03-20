@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../domain/investment_notifier.dart';
 import '../../auth/domain/auth_notifier.dart';
-import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_sizes.dart';
 import '../../../core/constants/app_strings.dart';
 import '../../../core/utils/formatters.dart';
@@ -10,6 +9,10 @@ import '../../../shared/models/investment_model.dart';
 import '../../../shared/widgets/empty_state_view.dart';
 import '../../../shared/widgets/error_view.dart';
 import '../../../shared/widgets/loading_indicator.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../shared/widgets/premium_card.dart';
+import '../../../shared/widgets/shimmer_loading.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 
 class MyInvestmentsScreen extends ConsumerWidget {
   const MyInvestmentsScreen({super.key});
@@ -69,20 +72,20 @@ class _TotalBanner extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(AppSizes.lg),
-      color: AppColors.primary,
+      color: AppTheme.primary,
       child: Column(
         children: [
           Text(
             AppFormatters.currency(total),
-            style: const TextStyle(
-              color: AppColors.white,
+            style: AppTheme.numeric.copyWith(
+              color: Colors.white,
               fontSize: 28,
               fontWeight: FontWeight.bold,
             ),
           ),
           Text(
             'Total across $count investment${count == 1 ? '' : 's'}',
-            style: const TextStyle(color: AppColors.accent),
+            style: TextStyle(color: Colors.white.withOpacity(0.8)),
           ),
         ],
       ),
@@ -97,87 +100,100 @@ class _InvestmentTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final statusColor = switch (investment.status) {
-      InvestmentStatus.confirmed => AppColors.success,
-      InvestmentStatus.failed => AppColors.error,
-      InvestmentStatus.refunded => AppColors.warning,
-      _ => AppColors.grey500,
+      InvestmentStatus.confirmed => AppTheme.success,
+      InvestmentStatus.failed => AppTheme.error,
+      InvestmentStatus.refunded => AppTheme.warning,
+      _ => AppTheme.textMuted,
     };
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSizes.md),
-        child: Row(
-          children: [
-            Container(
+    return PremiumCard(
+      accentColor: statusColor,
+      padding: const EdgeInsets.all(AppSizes.md),
+      child: Row(
+        children: [
+          Hero(
+            tag: 'startup_logo_${investment.startupId}',
+            child: Container(
               width: 48,
               height: 48,
               decoration: BoxDecoration(
-                color: AppColors.accent,
+                color: AppTheme.primaryLight,
                 borderRadius: BorderRadius.circular(AppSizes.radiusMd),
+                border: Border.all(color: AppTheme.primary.withOpacity(0.1)),
               ),
-              child: const Icon(Icons.rocket_launch_rounded,
-                  color: AppColors.primary),
+              child: investment.startupLogoUrl != null
+                  ? ClipRRect(
+                      borderRadius: BorderRadius.circular(AppSizes.radiusMd),
+                      child: CachedNetworkImage(
+                        imageUrl: investment.startupLogoUrl!,
+                        fit: BoxFit.cover,
+                        placeholder: (context, url) => const ShimmerContainer(width: 48, height: 48),
+                        errorWidget: (context, url, error) => const Icon(Icons.rocket_launch_rounded,
+                            color: AppTheme.primary),
+                      ),
+                    )
+                  : const Icon(Icons.rocket_launch_rounded,
+                      color: AppTheme.primary),
             ),
-            const SizedBox(width: AppSizes.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    investment.startupName,
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleSmall
-                        ?.copyWith(fontWeight: FontWeight.w600),
-                  ),
-                  Text(
-                    investment.roundTitle,
-                    style: Theme.of(context)
-                        .textTheme
-                        .bodySmall
-                        ?.copyWith(color: AppColors.grey600),
-                  ),
-                  Text(
-                    AppFormatters.relativeTime(investment.createdAt),
-                    style: Theme.of(context)
-                        .textTheme
-                        .bodySmall
-                        ?.copyWith(color: AppColors.grey400),
-                  ),
-                ],
-              ),
-            ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
+          ),
+          const SizedBox(width: AppSizes.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  AppFormatters.currency(investment.amount),
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.primary,
-                  ),
+                  investment.startupName,
+                  style: Theme.of(context)
+                      .textTheme
+                      .titleSmall
+                      ?.copyWith(fontWeight: FontWeight.w700),
                 ),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 6, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: statusColor.withOpacity(0.1),
-                    borderRadius:
-                        BorderRadius.circular(AppSizes.radiusFull),
-                  ),
-                  child: Text(
-                    investment.status.name,
-                    style: TextStyle(
-                      fontSize: 10,
-                      color: statusColor,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
+                const SizedBox(height: 2),
+                Text(
+                  '${investment.roundTitle} · ${AppFormatters.relativeTime(investment.createdAt)}',
+                  style: Theme.of(context)
+                      .textTheme
+                      .bodySmall
+                      ?.copyWith(color: AppTheme.textMuted),
                 ),
               ],
             ),
-          ],
-        ),
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                AppFormatters.currency(investment.amount),
+                style: AppTheme.numeric.copyWith(
+                  fontWeight: FontWeight.w800,
+                  color: AppTheme.primary,
+                  fontSize: 15,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                    horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: statusColor.withOpacity(0.1),
+                  borderRadius:
+                      BorderRadius.circular(AppSizes.radiusFull),
+                  border: Border.all(color: statusColor.withOpacity(0.3)),
+                ),
+                child: Text(
+                  investment.status.name.toUpperCase(),
+                  style: TextStyle(
+                    fontSize: 9,
+                    color: statusColor,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.5,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

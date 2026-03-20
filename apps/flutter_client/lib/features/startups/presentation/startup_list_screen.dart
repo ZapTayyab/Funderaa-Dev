@@ -2,124 +2,390 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../domain/startup_notifier.dart';
-import '../../../core/constants/app_colors.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/constants/app_sizes.dart';
-import '../../../core/constants/app_strings.dart';
+import '../../../core/routing/route_names.dart';
 import '../../../shared/models/startup_model.dart';
 import '../../../shared/widgets/empty_state_view.dart';
 import '../../../shared/widgets/error_view.dart';
-import '../../../shared/widgets/loading_indicator.dart';
+import '../../../shared/widgets/skeleton_loader.dart';
 
-class StartupListScreen extends ConsumerWidget {
+import '../../../core/utils/formatters.dart';
+import '../../../shared/widgets/premium_card.dart';
+import '../../../shared/widgets/shimmer_loading.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+
+class StartupListScreen extends ConsumerStatefulWidget {
   const StartupListScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<StartupListScreen> createState() =>
+      _StartupListScreenState();
+}
+
+class _StartupListScreenState extends ConsumerState<StartupListScreen> {
+  final _searchController = TextEditingController();
+  String _searchQuery = '';
+  String _selectedIndustry = 'All';
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final startupsAsync = ref.watch(approvedStartupsProvider);
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text(AppStrings.startups),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.search),
-            onPressed: () {},
+      backgroundColor: AppTheme.background,
+      body: CustomScrollView(
+        slivers: [
+          // ── App bar ──────────────────────────────────────
+          SliverAppBar(
+            expandedHeight: 130,
+            pinned: true,
+            backgroundColor: AppTheme.background,
+            surfaceTintColor: Colors.transparent,
+            elevation: 0,
+            flexibleSpace: FlexibleSpaceBar(
+              background: Container(
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      Color(0xFF0A0F1E),
+                      Color(0xFF111827),
+                    ],
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                  ),
+                ),
+                child: SafeArea(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                        Spacing.s4, Spacing.s4, Spacing.s4, 0),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Startups',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 26,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.3,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        const Text(
+                          'Discover investment opportunities',
+                          style: TextStyle(
+                            color: Colors.white70,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+
+          // ── Search + filter bar ─────────────────────────
+          SliverToBoxAdapter(
+            child: Container(
+              color: AppTheme.background,
+              padding: const EdgeInsets.fromLTRB(
+                  Spacing.s4, Spacing.s3, Spacing.s4, 0),
+              child: Column(
+                children: [
+                  // Search field
+                  Container(
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: AppTheme.surface,
+                      borderRadius:
+                          BorderRadius.circular(VLRadius.sm),
+                      border: Border.all(
+                          color: AppTheme.border),
+                    ),
+                    child: TextField(
+                      controller: _searchController,
+                      onChanged: (v) =>
+                          setState(() => _searchQuery = v.toLowerCase()),
+                      style: const TextStyle(
+                        color: AppTheme.textPrimary,
+                        fontSize: 14,
+                      ),
+                      decoration: const InputDecoration(
+                        hintText: 'Search startups...',
+                        hintStyle: TextStyle(
+                          color: SemanticColors.textMuted,
+                          fontSize: 14,
+                        ),
+                        prefixIcon: Icon(
+                          Icons.search_rounded,
+                          color: AppTheme.textMuted,
+                          size: 20,
+                        ),
+                        border: InputBorder.none,
+                        contentPadding: EdgeInsets.symmetric(
+                          horizontal: Spacing.s4,
+                          vertical: 11,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+          // ── Content ─────────────────────────────────────
+          SliverPadding(
+            padding: const EdgeInsets.all(Spacing.s4),
+            sliver: startupsAsync.when(
+              loading: () => SliverList(
+                delegate: SliverChildBuilderDelegate(
+                  (_, __) => const Padding(
+                    padding: EdgeInsets.only(bottom: Spacing.s3),
+                    child: ShimmerCard(),
+                  ),
+                  childCount: 5,
+                ),
+              ),
+              error: (e, _) => SliverToBoxAdapter(
+                child: ErrorView(
+                  message: e.toString(),
+                  onRetry: () =>
+                      ref.refresh(approvedStartupsProvider),
+                ),
+              ),
+              data: (startups) {
+                final list = startups.cast<StartupModel>();
+
+                // Apply search filter
+                final filtered = _searchQuery.isEmpty
+                    ? list
+                    : list
+                        .where((s) =>
+                            s.name
+                                .toLowerCase()
+                                .contains(_searchQuery) ||
+                            s.industry
+                                .toLowerCase()
+                                .contains(_searchQuery) ||
+                            s.description
+                                .toLowerCase()
+                                .contains(_searchQuery))
+                        .toList();
+
+                if (filtered.isEmpty) {
+                  return SliverToBoxAdapter(
+                    child: EmptyStateView(
+                      title: _searchQuery.isEmpty
+                          ? 'No startups yet'
+                          : 'No results for "$_searchQuery"',
+                      subtitle: _searchQuery.isEmpty
+                          ? 'Be the first to list your startup.'
+                          : 'Try a different search term.',
+                      icon: _searchQuery.isEmpty
+                          ? Icons.rocket_launch_outlined
+                          : Icons.search_off_rounded,
+                      hint: _searchQuery.isEmpty
+                          ? 'Register as a Founder to add your startup'
+                          : null,
+                    ),
+                  );
+                }
+
+                // Results count
+                return SliverList(
+                  delegate: SliverChildBuilderDelegate(
+                    (context, index) {
+                      if (index == 0) {
+                        return Padding(
+                          padding: const EdgeInsets.only(
+                              bottom: Spacing.s3),
+                          child: Row(
+                            children: [
+                              Text(
+                                '${filtered.length} startup${filtered.length == 1 ? '' : 's'}',
+                                style: const TextStyle(
+                                  color: SemanticColors.textMuted,
+                                  fontSize: 12,
+                                ),
+                              ),
+                              const Spacer(),
+                              if (_searchQuery.isNotEmpty)
+                                GestureDetector(
+                                  onTap: () {
+                                    _searchController.clear();
+                                    setState(
+                                        () => _searchQuery = '');
+                                  },
+                                  child: const Text(
+                                    'Clear',
+                                    style: TextStyle(
+                                      color: AppTheme.primary,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        );
+                      }
+                      final startup = filtered[index - 1];
+                      return Padding(
+                        padding: const EdgeInsets.only(
+                            bottom: Spacing.s3),
+                        child: _StartupCard(startup: startup),
+                      );
+                    },
+                    childCount: filtered.length + 1,
+                  ),
+                );
+              },
+            ),
           ),
         ],
-      ),
-      body: startupsAsync.when(
-        loading: () => const Center(child: LoadingIndicator()),
-        error: (e, _) => ErrorView(
-          message: e.toString(),
-          onRetry: () => ref.refresh(approvedStartupsProvider),
-        ),
-        data: (startups) {
-          if (startups.isEmpty) {
-            return const EmptyStateView(
-              title: 'No startups yet',
-              subtitle: 'Be the first to list your startup!',
-              icon: Icons.rocket_launch_outlined,
-            );
-          }
-          return ListView.separated(
-            padding: const EdgeInsets.all(AppSizes.md),
-            itemCount: startups.length,
-            separatorBuilder: (_, __) => const SizedBox(height: AppSizes.sm),
-            itemBuilder: (context, index) {
-              final startup = startups[index] as StartupModel;
-              return StartupCard(startup: startup);
-            },
-          );
-        },
       ),
     );
   }
 }
 
-class StartupCard extends StatelessWidget {
+// ── Startup Card ─────────────────────────────────────────────
+class _StartupCard extends StatelessWidget {
   final StartupModel startup;
+  const _StartupCard({required this.startup});
 
-  const StartupCard({super.key, required this.startup});
+  // Deterministic color from startup name
+  Color get _accentColor {
+    final colors = [
+      AppTheme.primary,
+      AppTheme.secondary,
+      const Color(0xFF7B2FBE),
+      const Color(0xFFFFD700),
+      const Color(0xFF00C896),
+    ];
+    return colors[startup.name.length % colors.length];
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: InkWell(
-        onTap: () => context.push('/startups/${startup.id}'),
-        borderRadius: BorderRadius.circular(AppSizes.radiusLg),
-        child: Padding(
-          padding: const EdgeInsets.all(AppSizes.md),
-          child: Row(
+    return PremiumCard(
+      accentColor: _accentColor,
+      onTap: () => context.push('/startups/${startup.id}'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 56,
-                height: 56,
-                decoration: BoxDecoration(
-                  color: AppColors.accent,
-                  borderRadius: BorderRadius.circular(AppSizes.radiusMd),
+              // Logo
+              Hero(
+                tag: 'startup_logo_${startup.id}',
+                child: Container(
+                  width: 52,
+                  height: 52,
+                  decoration: BoxDecoration(
+                    color: _accentColor.withOpacity(0.15),
+                    borderRadius: BorderRadius.circular(VLRadius.sm),
+                    border: Border.all(
+                      color: _accentColor.withOpacity(0.3),
+                    ),
+                  ),
+                  child: startup.logoUrl != null
+                      ? ClipRRect(
+                          borderRadius: BorderRadius.circular(VLRadius.sm),
+                          child: CachedNetworkImage(
+                            imageUrl: startup.logoUrl!,
+                            fit: BoxFit.cover,
+                            placeholder: (context, url) => const ShimmerContainer(width: 52, height: 52),
+                            errorWidget: (context, url, error) => Icon(
+                              Icons.broken_image_outlined,
+                              color: _accentColor,
+                              size: 20,
+                            ),
+                          ),
+                        )
+                      : Icon(
+                          Icons.rocket_launch_rounded,
+                          color: _accentColor,
+                          size: 24,
+                        ),
                 ),
-                child: startup.logoUrl != null
-                    ? ClipRRect(
-                        borderRadius: BorderRadius.circular(AppSizes.radiusMd),
-                        child: Image.network(startup.logoUrl!, fit: BoxFit.cover),
-                      )
-                    : const Icon(Icons.rocket_launch_rounded,
-                        color: AppColors.primary),
               ),
-              const SizedBox(width: AppSizes.md),
+              const SizedBox(width: Spacing.s3),
+              // Name text
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      startup.name,
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w600,
+                    Hero(
+                      tag: 'startup_name_${startup.id}',
+                      child: Material(
+                        color: Colors.transparent,
+                        child: Text(
+                          startup.name,
+                          style: const TextStyle(
+                            color: AppTheme.textPrimary,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
                           ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      startup.industry,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: AppColors.primary,
-                          ),
-                    ),
-                    const SizedBox(height: AppSizes.xs),
-                    Text(
-                      startup.description,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: AppColors.grey600,
-                          ),
+                        ),
+                      ),
                     ),
                   ],
                 ),
               ),
-              const Icon(Icons.chevron_right, color: AppColors.grey400),
+              // Right-aligned status/industry chip
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 2,
+                ),
+                decoration: BoxDecoration(
+                  color: _accentColor.withOpacity(0.12),
+                  borderRadius: BorderRadius.circular(VLRadius.pill),
+                  border: Border.all(color: _accentColor.withOpacity(0.3)),
+                ),
+                child: Text(
+                  startup.industry,
+                  style: TextStyle(
+                    color: _accentColor,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
             ],
           ),
-        ),
+          const SizedBox(height: Spacing.s3),
+          // Description
+          Text(
+            startup.description,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: AppTheme.textSecondary,
+              fontSize: 13,
+              height: 1.5,
+            ),
+          ),
+          const SizedBox(height: Spacing.s3),
+          // Footer row
+          Text(
+            '${startup.teamSize} people · ${startup.location ?? 'Remote'} · ${AppFormatters.relativeTime(startup.createdAt)}',
+            style: const TextStyle(
+              color: AppTheme.textMuted,
+              fontSize: 12,
+            ),
+          ),
+        ],
       ),
     );
   }

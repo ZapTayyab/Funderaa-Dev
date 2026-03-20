@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../core/constants/app_colors.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/constants/app_sizes.dart';
 import 'app_button.dart';
 
@@ -24,7 +24,7 @@ class ErrorView extends StatelessWidget {
             const Icon(
               Icons.error_outline_rounded,
               size: AppSizes.iconXl,
-              color: AppColors.error,
+              color: AppTheme.error,
             ),
             const SizedBox(height: AppSizes.md),
             Text(
@@ -38,7 +38,7 @@ class ErrorView extends StatelessWidget {
               message,
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: AppColors.grey600,
+                    color: AppTheme.textSecondary,
                   ),
             ),
             if (onRetry != null) ...[

@@ -5,6 +5,7 @@ import '../../../core/errors/error_handler.dart';
 import '../../../services/firebase_service.dart';
 import '../../../shared/enums/user_role.dart';
 import '../../../shared/models/user_model.dart';
+import 'package:flutter/foundation.dart';
 
 class AuthRepository {
   final FirebaseAuth _auth = FirebaseService.auth;
@@ -20,12 +21,15 @@ class AuthRepository {
 
   Future<UserModel?> _getUserModel(String uid) async {
     try {
-      final doc = await _db.collection(FirebaseService.usersCollection).doc(uid).get();
+      final doc = await _db
+          .collection(FirebaseService.usersCollection)
+          .doc(uid)
+          .get();
       if (!doc.exists) return null;
       return UserModel.fromFirestore(doc);
     } catch (e, stack) {
       ErrorHandler.log('Get user model failed', error: e, stackTrace: stack);
-      return null;
+      rethrow;
     }
   }
 
@@ -36,15 +40,18 @@ class AuthRepository {
     required UserRole role,
   }) async {
     try {
+      // Step 1 - Create auth user
       final credential = await _auth.createUserWithEmailAndPassword(
         email: email,
         password: password,
       );
       await credential.user!.updateDisplayName(displayName);
 
+      final uid = credential.user!.uid;
       final now = DateTime.now();
+
       final userModel = UserModel(
-        uid: credential.user!.uid,
+        uid: uid,
         email: email,
         displayName: displayName,
         role: role,
@@ -53,10 +60,21 @@ class AuthRepository {
         updatedAt: now,
       );
 
+      // Step 2 - Write Firestore document with correct role
       await _db
           .collection(FirebaseService.usersCollection)
-          .doc(credential.user!.uid)
+          .doc(uid)
           .set(userModel.toFirestore());
+
+      // Step 3 - Wait then overwrite to beat Cloud Function race condition
+      await Future.delayed(const Duration(milliseconds: 800));
+
+      await _db
+          .collection(FirebaseService.usersCollection)
+          .doc(uid)
+          .set(userModel.toFirestore());
+
+      ErrorHandler.log('Registered user $uid with role: ${role.name}');
 
       return userModel;
     } on FirebaseAuthException catch (e) {
@@ -75,28 +93,22 @@ class AuthRepository {
       email: email,
       password: password,
     );
-    
-    // Try to get existing user document
-    var userModel = await _getUserModel(credential.user!.uid);
-    
-    // If no document exists, create one automatically
-    if (userModel == null) {
-      final now = DateTime.now();
-      userModel = UserModel(
-        uid: credential.user!.uid,
-        email: email,
-        displayName: credential.user!.displayName ?? email.split('@').first,
-        role: UserRole.investor,
-        isVerified: false,
-        createdAt: now,
-        updatedAt: now,
+
+    // Always re-fetch from Firestore to get latest role, skip cache
+    final doc = await _db
+        .collection(FirebaseService.usersCollection)
+        .doc(credential.user!.uid)
+        .get(const GetOptions(source: Source.server));
+
+    if (!doc.exists) {
+      throw AppException(
+        message: 'Account not found. Please register again.',
+        code: 'user-not-found',
       );
-      await _db
-          .collection(FirebaseService.usersCollection)
-          .doc(credential.user!.uid)
-          .set(userModel.toFirestore());
     }
-    
+
+    final userModel = UserModel.fromFirestore(doc);
+    debugPrint('=== LOGIN ROLE: ${userModel.role.name} ===');
     return userModel;
   } on FirebaseAuthException catch (e) {
     throw AppException.fromFirebase(e);
@@ -135,10 +147,24 @@ class AuthRepository {
       await _db
           .collection(FirebaseService.usersCollection)
           .doc(uid)
-          .update({'displayName': displayName, 'updatedAt': FieldValue.serverTimestamp()});
+          .update({
+        'displayName': displayName,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
       await _auth.currentUser?.updateDisplayName(displayName);
     } on FirebaseException catch (e) {
       throw AppException.fromFirebase(e);
+    }
+  }
+
+  Future<void> createUserDocument(UserModel user) async {
+    try {
+      await _db
+          .collection(FirebaseService.usersCollection)
+          .doc(user.uid)
+          .set(user.toFirestore());
+    } catch (e) {
+      ErrorHandler.log('Create user document failed', error: e);
     }
   }
 }

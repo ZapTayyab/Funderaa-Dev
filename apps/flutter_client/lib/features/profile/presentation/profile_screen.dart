@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../domain/profile_notifier.dart';
 import '../../auth/domain/auth_notifier.dart';
-import '../../../core/constants/app_colors.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/constants/app_sizes.dart';
 import '../../../core/constants/app_strings.dart';
 import '../../../core/extensions/context_extensions.dart';
@@ -92,7 +92,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           children: [
             CircleAvatar(
               radius: 48,
-              backgroundColor: AppColors.accent,
+              backgroundColor: AppTheme.surfaceVariant,
               backgroundImage: user.photoUrl != null
                   ? NetworkImage(user.photoUrl!)
                   : null,
@@ -102,7 +102,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           ? user.displayName[0].toUpperCase()
                           : '?',
                       style: AppTextStyles.heading2
-                          .copyWith(color: AppColors.primary),
+                          .copyWith(color: AppTheme.primary),
                     )
                   : null,
             ),
@@ -110,19 +110,19 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             if (!_editing) ...[
               Text(user.displayName, style: AppTextStyles.heading3),
               Text(user.email,
-                  style: AppTextStyles.body.copyWith(color: AppColors.grey500)),
+                  style: AppTextStyles.body.copyWith(color: AppTheme.textMuted)),
               const SizedBox(height: AppSizes.sm),
               Container(
                 padding: const EdgeInsets.symmetric(
                     horizontal: AppSizes.md, vertical: AppSizes.xs),
                 decoration: BoxDecoration(
-                  color: AppColors.accent,
+                  color: AppTheme.surfaceVariant,
                   borderRadius: BorderRadius.circular(AppSizes.radiusFull),
                 ),
                 child: Text(
                   user.role.displayName,
                   style: AppTextStyles.label
-                      .copyWith(color: AppColors.primaryDark),
+                      .copyWith(color: AppTheme.primary),
                 ),
               ),
             ] else ...[

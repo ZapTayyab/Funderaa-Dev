@@ -1,10 +1,3 @@
-// THIS FILE IS A PLACEHOLDER.
-// Generate it by running:
-//   flutterfire configure --project=your-firebase-dev-project
-//
-// It will be auto-generated with your real Firebase config values.
-// DO NOT commit real API keys to git - use .gitignore.
-
 import 'package:firebase_core/firebase_core.dart' show FirebaseOptions;
 import 'package:flutter/foundation.dart'
     show defaultTargetPlatform, kIsWeb, TargetPlatform;

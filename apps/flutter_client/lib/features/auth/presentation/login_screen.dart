@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../domain/auth_notifier.dart';
-import '../../../core/constants/app_colors.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/constants/app_sizes.dart';
 import '../../../core/constants/app_strings.dart';
 import '../../../core/extensions/context_extensions.dart';
@@ -76,7 +76,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
   Widget build(BuildContext context) {
     return Scaffold(
       body: Container(
-        decoration: const BoxDecoration(gradient: AppColors.splashGradient),
+        decoration: const BoxDecoration(gradient: AppTheme.splashGradient),
         child: SafeArea(
           child: FadeTransition(
             opacity: _fadeAnim,
@@ -103,7 +103,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                             Text(
                               AppStrings.dontHaveAccount,
                               style: TextStyle(
-                                color: AppColors.white.withOpacity(0.7),
+                                color: Colors.white.withOpacity(0.7),
                               ),
                             ),
                             GestureDetector(
@@ -111,10 +111,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                               child: const Text(
                                 AppStrings.register,
                                 style: TextStyle(
-                                  color: AppColors.white,
+                                  color: Colors.white,
                                   fontWeight: FontWeight.w700,
                                   decoration: TextDecoration.underline,
-                                  decorationColor: AppColors.white,
+                                  decorationColor: Colors.white,
                                 ),
                               ),
                             ),
@@ -140,10 +140,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
           height: 80,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            gradient: AppColors.primaryGradient,
+            gradient: AppTheme.primaryGradient,
             boxShadow: [
               BoxShadow(
-                color: AppColors.primary.withOpacity(0.5),
+                color: AppTheme.primary.withOpacity(0.5),
                 blurRadius: 30,
                 spreadRadius: 5,
               ),
@@ -152,7 +152,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
           child: const Icon(
             Icons.rocket_launch_rounded,
             size: 42,
-            color: AppColors.white,
+            color: Colors.white,
           ),
         ),
         const SizedBox(height: 16),
@@ -161,7 +161,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
           style: TextStyle(
             fontSize: 32,
             fontWeight: FontWeight.w800,
-            color: AppColors.white,
+            color: Colors.white,
             letterSpacing: 1.5,
           ),
         ),
@@ -169,7 +169,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
         Text(
           'Welcome back!',
           style: TextStyle(
-            color: AppColors.white.withOpacity(0.6),
+            color: Colors.white.withOpacity(0.6),
             fontSize: 15,
           ),
         ),
@@ -185,10 +185,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
         child: Container(
           padding: const EdgeInsets.all(AppSizes.xl),
           decoration: BoxDecoration(
-            color: AppColors.white.withOpacity(0.12),
+            color: Colors.white.withOpacity(0.12),
             borderRadius: BorderRadius.circular(AppSizes.radiusXl),
             border: Border.all(
-              color: AppColors.white.withOpacity(0.2),
+              color: Colors.white.withOpacity(0.2),
               width: 1.5,
             ),
           ),
@@ -200,7 +200,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                 const Text(
                   'Sign In',
                   style: TextStyle(
-                    color: AppColors.white,
+                    color: Colors.white,
                     fontSize: 24,
                     fontWeight: FontWeight.w700,
                   ),
@@ -228,7 +228,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                       _obscurePassword
                           ? Icons.visibility_off_outlined
                           : Icons.visibility_outlined,
-                      color: AppColors.white.withOpacity(0.7),
+                      color: Colors.white.withOpacity(0.7),
                     ),
                     onPressed: () =>
                         setState(() => _obscurePassword = !_obscurePassword),
@@ -242,10 +242,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                     child: Text(
                       AppStrings.forgotPassword,
                       style: TextStyle(
-                        color: AppColors.white.withOpacity(0.8),
+                        color: Colors.white.withOpacity(0.8),
                         fontSize: 13,
                         decoration: TextDecoration.underline,
-                        decorationColor: AppColors.white.withOpacity(0.8),
+                        decorationColor: Colors.white.withOpacity(0.8),
                       ),
                     ),
                   ),
@@ -255,7 +255,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                   label: AppStrings.login,
                   onPressed: _login,
                   isLoading: _isLoading,
-                  gradient: AppColors.primaryGradient,
+                  gradient: AppTheme.primaryGradient,
                   icon: Icons.login_rounded,
                 ),
               ],
@@ -293,31 +293,31 @@ class _GlassTextField extends StatelessWidget {
       obscureText: obscureText,
       keyboardType: keyboardType,
       validator: validator,
-      style: const TextStyle(color: AppColors.white),
+      style: const TextStyle(color: Colors.white),
       decoration: InputDecoration(
         labelText: label,
-        labelStyle: TextStyle(color: AppColors.white.withOpacity(0.7)),
-        prefixIcon: Icon(icon, color: AppColors.white.withOpacity(0.7)),
+        labelStyle: TextStyle(color: Colors.white.withOpacity(0.7)),
+        prefixIcon: Icon(icon, color: Colors.white.withOpacity(0.7)),
         suffixIcon: suffixIcon,
         filled: true,
-        fillColor: AppColors.white.withOpacity(0.1),
+        fillColor: Colors.white.withOpacity(0.1),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppSizes.radiusLg),
-          borderSide: BorderSide(color: AppColors.white.withOpacity(0.2)),
+          borderSide: BorderSide(color: Colors.white.withOpacity(0.2)),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppSizes.radiusLg),
-          borderSide: BorderSide(color: AppColors.white.withOpacity(0.2)),
+          borderSide: BorderSide(color: Colors.white.withOpacity(0.2)),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppSizes.radiusLg),
-          borderSide: const BorderSide(color: AppColors.white, width: 2),
+          borderSide: const BorderSide(color: Colors.white, width: 2),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppSizes.radiusLg),
-          borderSide: const BorderSide(color: AppColors.error),
+          borderSide: const BorderSide(color: AppTheme.error),
         ),
-        errorStyle: const TextStyle(color: AppColors.error),
+        errorStyle: const TextStyle(color: AppTheme.error),
       ),
     );
   }

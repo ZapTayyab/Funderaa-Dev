@@ -60,7 +60,7 @@ class _CreateStartupScreenState extends ConsumerState<CreateStartupScreen> {
     } catch (e) {
       if (mounted) {
         context.showSnackBar(
-          ref.read(startupFormNotifierProvider).error?.message ??
+          ref.read(startupFormNotifierProvider).error ??
               'Failed to create startup',
           isError: true,
         );

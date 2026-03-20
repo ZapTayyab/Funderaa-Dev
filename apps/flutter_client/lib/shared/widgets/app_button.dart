@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_sizes.dart';
+import '../../core/theme/app_theme.dart';
 import 'loading_indicator.dart';
 
 enum AppButtonVariant { primary, outlined, text, danger }
@@ -43,12 +43,43 @@ class AppButton extends StatelessWidget {
             : Text(label);
 
     final Widget button = switch (variant) {
-      AppButtonVariant.primary => ElevatedButton(
-          onPressed: isLoading ? null : onPressed,
-          child: child,
+      AppButtonVariant.primary => Container(
+          height: 52,
+          decoration: BoxDecoration(
+            gradient: onPressed != null ? AppTheme.primaryGradient : null,
+            color: onPressed == null ? AppTheme.surfaceVariant : null,
+            borderRadius: BorderRadius.circular(14),
+            boxShadow: onPressed != null ? AppTheme.softShadow : null,
+          ),
+          child: ElevatedButton(
+            onPressed: isLoading ? null : onPressed,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.transparent,
+              shadowColor: Colors.transparent,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+            ),
+            child: IconTheme(
+              data: const IconThemeData(color: Colors.white, size: 20),
+              child: DefaultTextStyle(
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 15,
+                  letterSpacing: 0.5,
+                ),
+                child: child,
+              ),
+            ),
+          ),
         ),
       AppButtonVariant.outlined => OutlinedButton(
           onPressed: isLoading ? null : onPressed,
+          style: OutlinedButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+            side: const BorderSide(color: AppTheme.border),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          ),
           child: child,
         ),
       AppButtonVariant.text => TextButton(
@@ -57,8 +88,10 @@ class AppButton extends StatelessWidget {
         ),
       AppButtonVariant.danger => ElevatedButton(
           style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.error,
-            foregroundColor: AppColors.white,
+            backgroundColor: AppTheme.error,
+            foregroundColor: Colors.white,
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
           ),
           onPressed: isLoading ? null : onPressed,
           child: child,

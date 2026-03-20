@@ -1,4 +1,4 @@
-# VentureLink
+# Funderaa
 
 > **Blockchain-Powered Startup Fundraising Platform**  
 > Connect founders with investors. Every investment recorded immutably on Ethereum.

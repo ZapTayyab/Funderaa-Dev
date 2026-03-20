@@ -1,17 +1,19 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../../shared/widgets/search_icon_button.dart';
 import '../../auth/domain/auth_notifier.dart';
 import '../../startups/domain/startup_notifier.dart';
 import '../../funding_rounds/domain/round_notifier.dart';
-import '../../../core/constants/app_colors.dart';
-import '../../../core/constants/app_sizes.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/routing/route_names.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../shared/models/startup_model.dart';
 import '../../../shared/models/funding_round_model.dart';
 import '../../../shared/widgets/loading_indicator.dart';
+import '../../../shared/widgets/premium_card.dart';
+import '../../../shared/widgets/shimmer_loading.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 
 class InvestorDashboard extends ConsumerWidget {
   const InvestorDashboard({super.key});
@@ -23,403 +25,447 @@ class InvestorDashboard extends ConsumerWidget {
     final startupsAsync = ref.watch(approvedStartupsProvider);
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppTheme.background,
       body: CustomScrollView(
         slivers: [
-          // Beautiful gradient app bar
-          SliverAppBar(
-            expandedHeight: 200,
-            pinned: true,
-            backgroundColor: AppColors.primary,
-            flexibleSpace: FlexibleSpaceBar(
-              background: Container(
-                decoration: const BoxDecoration(
-                  gradient: AppColors.primaryGradient,
+          // ── Header ──────────────────────────────────────
+          SliverToBoxAdapter(
+            child: Container(
+              decoration: BoxDecoration(
+                color: AppTheme.surface,
+                borderRadius: const BorderRadius.only(
+                  bottomLeft: Radius.circular(28),
+                  bottomRight: Radius.circular(28),
                 ),
-                child: Stack(
-                  children: [
-                    // Background pattern
-                    CustomPaint(
-                      painter: _DashboardPatternPainter(),
-                      size: Size(MediaQuery.of(context).size.width, 200),
-                    ),
-                    // Content
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 60, 20, 20),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: [
-                          Row(
+                boxShadow: AppTheme.softShadow,
+              ),
+              padding: EdgeInsets.fromLTRB(
+                20,
+                MediaQuery.of(context).padding.top + 20,
+                20,
+                24,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          gradient: AppTheme.primaryGradient,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Center(
+                          child: Text(
+                            user.displayName.isNotEmpty
+                                ? user.displayName[0]
+                                    .toUpperCase()
+                                : 'U',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 16,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment:
+                              CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Good ${_greeting()},',
+                              style: const TextStyle(
+                                color: AppTheme.textMuted,
+                                fontSize: 12,
+                              ),
+                            ),
+                            Text(
+                              user.displayName,
+                              style: const TextStyle(
+                                color: AppTheme.textPrimary,
+                                fontSize: 17,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      // My investments
+                      GestureDetector(
+                        onTap: () => context
+                            .push(RouteNames.myInvestments),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: AppTheme.primaryLight,
+                            borderRadius:
+                                BorderRadius.circular(999),
+                          ),
+                          child: Row(
                             children: [
-                              CircleAvatar(
-                                radius: 22,
-                                backgroundColor:
-                                    Colors.white.withOpacity(0.2),
-                                child: Text(
-                                  user.displayName.isNotEmpty
-                                      ? user.displayName[0].toUpperCase()
-                                      : 'U',
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 18,
-                                  ),
-                                ),
+                              const Icon(
+                                Icons.account_balance_wallet_outlined,
+                                size: 14,
+                                color: AppTheme.primary,
                               ),
-                              const SizedBox(width: 12),
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'Welcome back,',
-                                    style: TextStyle(
-                                      color: Colors.white.withOpacity(0.7),
-                                      fontSize: 13,
-                                    ),
-                                  ),
-                                  Text(
-                                    user.displayName,
-                                    style: const TextStyle(
-                                      color: const Color(0xFF111827),
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const Spacer(),
-                              GestureDetector(
-                                onTap: () =>
-                                    context.push(RouteNames.profile),
-                                child: Container(
-                                  padding: const EdgeInsets.all(8),
-                                  decoration: BoxDecoration(
-                                    color: Colors.white.withOpacity(0.15),
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: const Icon(Icons.person_outline,
-                                      color: Colors.white),
+                              const SizedBox(width: 4),
+                              const Text(
+                                'Portfolio',
+                                style: TextStyle(
+                                  color: AppTheme.primary,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
                                 ),
                               ),
                             ],
                           ),
-                          const SizedBox(height: 16),
-                          // Role badge
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 12, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withOpacity(0.15),
-                              borderRadius: BorderRadius.circular(20),
-                              border: Border.all(
-                                  color: Colors.white.withOpacity(0.3)),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(Icons.trending_up,
-                                    color: Colors.white, size: 14),
-                                const SizedBox(width: 6),
-                                const Text(
-                                  'Investor Account',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            actions: [
-              IconButton(
-                icon: const Icon(Icons.account_balance_wallet_outlined,
-                    color: Colors.white),
-                onPressed: () => context.push(RouteNames.myInvestments),
-              ),
-            ],
-          ),
-
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.all(AppSizes.md),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Quick action cards
-                  _QuickActions(),
-                  const SizedBox(height: AppSizes.lg),
-
-                  // Open rounds section
-                  _SectionHeader(
-                    title: 'Open Funding Rounds',
-                    actionLabel: 'See All',
-                    onAction: () => context.push(RouteNames.startupList),
-                  ),
-                  const SizedBox(height: AppSizes.sm),
-                  openRoundsAsync.when(
-                    loading: () =>
-                        const Center(child: LoadingIndicator()),
-                    error: (e, _) => _ErrorCard(message: e.toString()),
-                    data: (rounds) {
-                      final list = rounds.cast<FundingRoundModel>();
-                      if (list.isEmpty) {
-                        return _EmptyCard(
-                          icon: Icons.search_off,
-                          message: 'No open rounds at the moment',
-                        );
-                      }
-                      return Column(
-                        children: list
-                            .take(5)
-                            .map((r) => _OpenRoundCard(round: r))
-                            .toList(),
-                      );
-                    },
-                  ),
-
-                  const SizedBox(height: AppSizes.lg),
-
-                  // Featured startups
-                  _SectionHeader(
-                    title: 'Featured Startups',
-                    actionLabel: 'Browse',
-                    onAction: () => context.push(RouteNames.startupList),
-                  ),
-                  const SizedBox(height: AppSizes.sm),
-                  startupsAsync.when(
-                    loading: () =>
-                        const Center(child: LoadingIndicator()),
-                    error: (e, _) => _ErrorCard(message: e.toString()),
-                    data: (startups) {
-                      final list = startups.cast<StartupModel>();
-                      if (list.isEmpty) {
-                        return _EmptyCard(
-                          icon: Icons.business_outlined,
-                          message: 'No startups yet',
-                        );
-                      }
-                      return SizedBox(
-                        height: 160,
-                        child: ListView.separated(
-                          scrollDirection: Axis.horizontal,
-                          itemCount: list.take(6).length,
-                          separatorBuilder: (_, __) =>
-                              const SizedBox(width: AppSizes.sm),
-                          itemBuilder: (_, i) =>
-                              _StartupChip(startup: list[i]),
                         ),
-                      );
-                    },
+                      ),
+                      const SizedBox(width: 8),
+                      const SearchIconButton(),
+                      GestureDetector(
+                        onTap: () =>
+                            context.push(RouteNames.profile),
+                        child: Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: AppTheme.surfaceVariant,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                                color: AppTheme.border),
+                          ),
+                          child: const Icon(
+                            Icons.person_outline,
+                            size: 18,
+                            color: AppTheme.textSecondary,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: AppSizes.xl),
+                  const SizedBox(height: 20),
+                  // Quick actions
+                  Row(
+                    children: [
+                      _QuickAction(
+                        label: 'Browse\nStartups',
+                        icon: Icons.explore_outlined,
+                        color: AppTheme.primary,
+                        bg: AppTheme.primaryLight,
+                        onTap: () => context
+                            .push(RouteNames.startupList),
+                      ),
+                      const SizedBox(width: 10),
+                      _QuickAction(
+                        label: 'My\nInvestments',
+                        icon: Icons
+                            .account_balance_wallet_outlined,
+                        color: AppTheme.secondary,
+                        bg: AppTheme.secondaryLight,
+                        onTap: () => context
+                            .push(RouteNames.myInvestments),
+                      ),
+                      const SizedBox(width: 10),
+                      _QuickAction(
+                        label: 'Open\nRounds',
+                        icon: Icons.bar_chart_rounded,
+                        color: const Color(0xFFFF8C00),
+                        bg: const Color(0xFFFFF8E1),
+                        onTap: () => context
+                            .push(RouteNames.startupList),
+                      ),
+                    ],
+                  ),
                 ],
               ),
             ),
           ),
+
+          const SliverToBoxAdapter(child: SizedBox(height: 12)),
+
+          // ── Open rounds section ──────────────────────────
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'OPEN FUNDING ROUNDS',
+                    style: AppTheme.sectionLabel,
+                  ),
+                  GestureDetector(
+                    onTap: () =>
+                        context.push(RouteNames.startupList),
+                    child: const Text(
+                      'See all',
+                      style: TextStyle(
+                        color: AppTheme.primary,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+          SliverPadding(
+            padding:
+                const EdgeInsets.symmetric(horizontal: 20),
+            sliver: openRoundsAsync.when(
+              loading: () => SliverList(
+                delegate: SliverChildBuilderDelegate(
+                  (_, __) => const Padding(
+                    padding: EdgeInsets.only(bottom: 10),
+                    child: ShimmerCard(),
+                  ),
+                  childCount: 3,
+                ),
+              ),
+              error: (e, _) => SliverToBoxAdapter(
+                child: _ErrorCard(e.toString()),
+              ),
+              data: (rounds) {
+                final list =
+                    rounds.cast<FundingRoundModel>();
+                if (list.isEmpty) {
+                  return const SliverToBoxAdapter(
+                    child: _EmptyCard(
+                      'No open rounds right now',
+                      Icons.hourglass_empty,
+                    ),
+                  );
+                }
+                return SliverList(
+                  delegate: SliverChildBuilderDelegate(
+                    (_, i) => Padding(
+                      padding: const EdgeInsets.only(
+                          bottom: 10),
+                      child: _RoundCard(round: list[i]),
+                    ),
+                    childCount:
+                        list.take(5).length,
+                  ),
+                );
+              },
+            ),
+          ),
+
+          // ── Featured startups ────────────────────────────
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'FEATURED STARTUPS',
+                    style: AppTheme.sectionLabel,
+                  ),
+                  GestureDetector(
+                    onTap: () =>
+                        context.push(RouteNames.startupList),
+                    child: const Text(
+                      'Browse',
+                      style: TextStyle(
+                        color: AppTheme.primary,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+          SliverToBoxAdapter(
+            child: SizedBox(
+              height: 150,
+              child: startupsAsync.when(
+                loading: () => ListView.separated(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  scrollDirection: Axis.horizontal,
+                  itemCount: 4,
+                  separatorBuilder: (_, __) => const SizedBox(width: 10),
+                  itemBuilder: (_, __) => const ShimmerContainer(width: 145, height: 150, borderRadius: 20),
+                ),
+                error: (e, _) =>
+                    _ErrorCard(e.toString()),
+                data: (startups) {
+                  final list =
+                      startups.cast<StartupModel>();
+                  if (list.isEmpty) return const SizedBox();
+                  return ListView.separated(
+                    padding:
+                        const EdgeInsets.symmetric(
+                            horizontal: 20),
+                    scrollDirection: Axis.horizontal,
+                    itemCount: list.take(8).length,
+                    separatorBuilder: (_, __) =>
+                        const SizedBox(width: 10),
+                    itemBuilder: (_, i) =>
+                        _StartupChip(startup: list[i]),
+                  );
+                },
+              ),
+            ),
+          ),
+
+          const SliverToBoxAdapter(
+              child: SizedBox(height: 40)),
         ],
       ),
     );
   }
-}
 
-class _QuickActions extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: _ActionCard(
-            title: 'Browse\nStartups',
-            icon: Icons.explore_outlined,
-            gradient: AppColors.primaryGradient,
-            onTap: () => context.push(RouteNames.startupList),
-          ),
-        ),
-        const SizedBox(width: AppSizes.sm),
-        Expanded(
-          child: _ActionCard(
-            title: 'My\nInvestments',
-            icon: Icons.account_balance_wallet_outlined,
-            gradient: AppColors.greenGradient,
-            onTap: () => context.push(RouteNames.myInvestments),
-          ),
-        ),
-        const SizedBox(width: AppSizes.sm),
-        Expanded(
-          child: _ActionCard(
-            title: 'Open\nRounds',
-            icon: Icons.bar_chart_rounded,
-            gradient: AppColors.goldGradient,
-            onTap: () => context.push(RouteNames.startupList),
-          ),
-        ),
-      ],
-    );
+  String _greeting() {
+    final h = DateTime.now().hour;
+    if (h < 12) return 'morning';
+    if (h < 17) return 'afternoon';
+    return 'evening';
   }
 }
 
-class _ActionCard extends StatelessWidget {
-  final String title;
+// ── Sub-widgets ──────────────────────────────────────────────
+
+class _QuickAction extends StatelessWidget {
+  final String label;
   final IconData icon;
-  final LinearGradient gradient;
+  final Color color;
+  final Color bg;
   final VoidCallback onTap;
 
-  const _ActionCard({
-    required this.title,
+  const _QuickAction({
+    required this.label,
     required this.icon,
-    required this.gradient,
+    required this.color,
+    required this.bg,
     required this.onTap,
   });
 
   @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          gradient: gradient,
-          borderRadius: BorderRadius.circular(AppSizes.radiusLg),
-          boxShadow: [
-            BoxShadow(
-              color: gradient.colors.first.withOpacity(0.3),
-              blurRadius: 12,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(icon, color: Colors.white, size: 26),
-            const SizedBox(height: 8),
-            Text(
-              title,
-              style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w700,
-                fontSize: 12,
-                height: 1.3,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _SectionHeader extends StatelessWidget {
-  final String title;
-  final String actionLabel;
-  final VoidCallback onAction;
-
-  const _SectionHeader({
-    required this.title,
-    required this.actionLabel,
-    required this.onAction,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(
-          title,
-          style: const TextStyle(
-            fontSize: 17,
-            fontWeight: FontWeight.w700,
-            color: AppColors.black,
-          ),
-        ),
-        GestureDetector(
-          onTap: onAction,
+  Widget build(BuildContext context) => Expanded(
+        child: GestureDetector(
+          onTap: onTap,
           child: Container(
-            padding:
-                const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            padding: const EdgeInsets.symmetric(
+                vertical: 18, horizontal: 16),
             decoration: BoxDecoration(
-              color: AppColors.primary.withOpacity(0.1),
+              color: AppTheme.surface,
               borderRadius: BorderRadius.circular(20),
+              boxShadow: AppTheme.softShadow,
+              border: Border.all(color: AppTheme.border.withOpacity(0.5)),
             ),
-            child: Text(
-              actionLabel,
-              style: const TextStyle(
-                color: AppColors.primary,
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: bg,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(icon, color: color, size: 24),
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  label,
+                  style: const TextStyle(
+                    color: AppTheme.textPrimary,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    height: 1.3,
+                  ),
+                ),
+              ],
             ),
           ),
         ),
-      ],
-    );
-  }
+      );
 }
 
-class _OpenRoundCard extends StatelessWidget {
+class _RoundCard extends StatelessWidget {
   final FundingRoundModel round;
-  const _OpenRoundCard({required this.round});
+  const _RoundCard({required this.round});
 
   @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: () => context
-          .push('/startups/${round.startupId}/rounds/${round.id}'),
-      child: Container(
-        margin: const EdgeInsets.only(bottom: AppSizes.sm),
-        padding: const EdgeInsets.all(AppSizes.md),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(AppSizes.radiusLg),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.3),
-              blurRadius: 16,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
+  Widget build(BuildContext context) => PremiumCard(
+        onTap: () => context.push(
+            '/startups/${round.startupId}/rounds/${round.id}'),
+        accentColor: round.progressPercent >= 100
+            ? AppTheme.success
+            : (round.progressPercent > 75
+                ? AppTheme.secondary
+                : AppTheme.primary),
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    gradient: AppColors.primaryGradient,
-                    borderRadius: BorderRadius.circular(12),
+                Hero(
+                  tag: 'startup_logo_${round.startupId}',
+                  child: Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      gradient: AppTheme.primaryGradient,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: round.startupLogoUrl != null
+                        ? ClipRRect(
+                            borderRadius: BorderRadius.circular(10),
+                            child: CachedNetworkImage(
+                              imageUrl: round.startupLogoUrl!,
+                              fit: BoxFit.cover,
+                              placeholder: (context, url) =>
+                                  const ShimmerContainer(width: 40, height: 40),
+                              errorWidget: (context, url, error) => const Icon(
+                                Icons.rocket_launch_rounded,
+                                color: Colors.white,
+                                size: 20,
+                              ),
+                            ),
+                          )
+                        : const Icon(
+                            Icons.rocket_launch_rounded,
+                            color: Colors.white,
+                            size: 20,
+                          ),
                   ),
-                  child: const Icon(Icons.rocket_launch_rounded,
-                      color: Colors.white, size: 22),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        round.startupName,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 15,
+                      Hero(
+                        tag: 'startup_name_${round.startupId}',
+                        child: Material(
+                          color: Colors.transparent,
+                          child: Text(
+                            round.startupName,
+                            style: const TextStyle(
+                              color: AppTheme.textPrimary,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 14,
+                            ),
+                          ),
                         ),
                       ),
                       Text(
                         round.title,
-                        style: TextStyle(
-                          color: AppColors.grey500,
+                        style: const TextStyle(
+                          color: AppTheme.textMuted,
                           fontSize: 12,
                         ),
                       ),
@@ -431,16 +477,29 @@ class _OpenRoundCard extends StatelessWidget {
                   children: [
                     Text(
                       AppFormatters.currencyCompact(round.targetAmount),
-                      style: const TextStyle(
+                      style: AppTheme.numeric.copyWith(
+                        color: AppTheme.primary,
                         fontWeight: FontWeight.w800,
-                        color: AppColors.primary,
-                        fontSize: 15,
+                        fontSize: 14,
                       ),
                     ),
-                    Text(
-                      'target',
-                      style: TextStyle(
-                          color: AppColors.grey400, fontSize: 11),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: AppTheme.secondaryLight,
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(color: AppTheme.secondary.withOpacity(0.3)),
+                      ),
+                      child: const Text(
+                        'OPEN',
+                        style: TextStyle(
+                          color: AppTheme.secondary,
+                          fontSize: 9,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.5,
+                        ),
+                      ),
                     ),
                   ],
                 ),
@@ -448,49 +507,45 @@ class _OpenRoundCard extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             ClipRRect(
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(999),
               child: LinearProgressIndicator(
                 value: round.progressPercent / 100,
-                backgroundColor: AppColors.grey200,
+                backgroundColor: AppTheme.surfaceVariant,
                 valueColor: AlwaysStoppedAnimation<Color>(
-                  round.progressPercent > 75
-                      ? AppColors.success
-                      : AppColors.primary,
+                  round.progressPercent >= 100
+                      ? AppTheme.success
+                      : (round.progressPercent > 75
+                          ? AppTheme.secondary
+                          : AppTheme.primary),
                 ),
-                minHeight: 7,
+                minHeight: 8,
               ),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
+            // Footer metadata row
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
                   '${round.progressPercent.toStringAsFixed(0)}% funded',
-                  style: const TextStyle(
-                    color: AppColors.primary,
+                  style: AppTheme.numeric.copyWith(
+                    color: AppTheme.primary,
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-                Row(
-                  children: [
-                    const Icon(Icons.calendar_today_outlined,
-                        size: 11, color: AppColors.grey400),
-                    const SizedBox(width: 3),
-                    Text(
-                      'Closes ${AppFormatters.date(round.deadline)}',
-                      style: const TextStyle(
-                          color: AppColors.grey400, fontSize: 11),
-                    ),
-                  ],
+                Text(
+                  'Target ${AppFormatters.currencyCompact(round.targetAmount)} · Closes ${AppFormatters.date(round.deadline)}',
+                  style: const TextStyle(
+                    color: AppTheme.textMuted,
+                    fontSize: 11,
+                  ),
                 ),
               ],
             ),
           ],
         ),
-      ),
-    );
-  }
+      );
 }
 
 class _StartupChip extends StatelessWidget {
@@ -498,118 +553,140 @@ class _StartupChip extends StatelessWidget {
   const _StartupChip({required this.startup});
 
   @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: () => context.push('/startups/${startup.id}'),
-      child: Container(
-        width: 130,
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(AppSizes.radiusLg),
-          boxShadow: [
-            BoxShadow(
-              color: AppColors.primary.withOpacity(0.08),
-              blurRadius: 12,
-              offset: const Offset(0, 4),
-            ),
-          ],
+  Widget build(BuildContext context) => GestureDetector(
+        onTap: () =>
+            context.push('/startups/${startup.id}'),
+        child: Container(
+          width: 145,
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: AppTheme.surface,
+            borderRadius: BorderRadius.circular(20),
+            boxShadow: AppTheme.softShadow,
+            border: Border.all(color: AppTheme.border.withOpacity(0.5)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Hero(
+                tag: 'startup_logo_${startup.id}',
+                child: Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    gradient: AppTheme.primaryGradient,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: startup.logoUrl != null
+                      ? ClipRRect(
+                          borderRadius: BorderRadius.circular(10),
+                          child: CachedNetworkImage(
+                            imageUrl: startup.logoUrl!,
+                            fit: BoxFit.cover,
+                            placeholder: (context, url) =>
+                                const ShimmerContainer(width: 38, height: 38),
+                            errorWidget: (context, url, error) => const Icon(
+                              Icons.rocket_launch_rounded,
+                              color: Colors.white,
+                              size: 18,
+                            ),
+                          ),
+                        )
+                      : const Icon(
+                          Icons.rocket_launch_rounded,
+                          color: Colors.white,
+                          size: 18),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Hero(
+                tag: 'startup_name_${startup.id}',
+                child: Material(
+                  color: Colors.transparent,
+                  child: Text(
+                    startup.name,
+                    style: const TextStyle(
+                      color: AppTheme.textPrimary,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 12,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                startup.industry,
+                style: const TextStyle(
+                  color: AppTheme.primary,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w500,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(
-                gradient: AppColors.cardGradient,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const Icon(Icons.rocket_launch_rounded,
-                  color: Colors.white, size: 22),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              startup.name,
-              style: const TextStyle(
-                fontWeight: FontWeight.w700,
-                fontSize: 13,
-              ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            const SizedBox(height: 3),
-            Text(
-              startup.industry,
-              style: const TextStyle(
-                color: AppColors.primary,
-                fontSize: 11,
-                fontWeight: FontWeight.w500,
-              ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+      );
 }
 
 class _ErrorCard extends StatelessWidget {
   final String message;
-  const _ErrorCard({required this.message});
+  const _ErrorCard(this.message);
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(AppSizes.md),
-      decoration: BoxDecoration(
-        color: AppColors.rejectedBg,
-        borderRadius: BorderRadius.circular(AppSizes.radiusLg),
-      ),
-      child: Text(message,
-          style: const TextStyle(color: AppColors.rejectedText)),
-    );
-  }
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: AppTheme.errorLight,
+          borderRadius: BorderRadius.circular(10),
+          border:
+              Border.all(color: AppTheme.error.withOpacity(0.3)),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.error_outline,
+                color: AppTheme.error, size: 16),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                message.contains('building')
+                    ? 'Setting up database... please wait.'
+                    : message,
+                style: const TextStyle(
+                    color: AppTheme.error, fontSize: 12),
+              ),
+            ),
+          ],
+        ),
+      );
 }
 
 class _EmptyCard extends StatelessWidget {
-  final IconData icon;
   final String message;
-  const _EmptyCard({required this.icon, required this.message});
+  final IconData icon;
+  const _EmptyCard(this.message, this.icon);
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(AppSizes.xl),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(AppSizes.radiusLg),
-      ),
-      child: Column(
-        children: [
-          Icon(icon, color: AppColors.grey300, size: 40),
-          const SizedBox(height: 8),
-          Text(message,
-              style: const TextStyle(color: AppColors.grey400)),
-        ],
-      ),
-    );
-  }
-}
-
-class _DashboardPatternPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = Colors.white.withOpacity(0.05)
-      ..strokeWidth = 1;
-    for (double i = 0; i < size.width + size.height; i += 30) {
-      canvas.drawLine(Offset(i, 0), Offset(0, i), paint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_) => false;
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(24),
+        decoration: BoxDecoration(
+          color: AppTheme.surface,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AppTheme.border),
+        ),
+        child: Column(
+          children: [
+            Icon(icon,
+                color: AppTheme.textMuted, size: 32),
+            const SizedBox(height: 8),
+            Text(message,
+                style: const TextStyle(
+                    color: AppTheme.textMuted,
+                    fontSize: 13)),
+          ],
+        ),
+      );
 }

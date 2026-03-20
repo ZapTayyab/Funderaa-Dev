@@ -20,9 +20,9 @@ class AuthNotifier extends StateNotifier<AuthState> {
     _init();
   }
 
-  void _init() {
-  // Safety timeout — if auth stream never fires, unblock after 5s
-  Future.delayed(const Duration(seconds: 5), () {
+ void _init() {
+  // Safety net — never stay loading forever
+  Future.delayed(const Duration(seconds: 4), () {
     if (mounted && state.isLoading) {
       state = state.copyWith(isLoading: false, clearUser: true);
     }
@@ -32,56 +32,60 @@ class AuthNotifier extends StateNotifier<AuthState> {
     (firebaseUser) async {
       if (firebaseUser == null) {
         state = state.copyWith(isLoading: false, clearUser: true);
-      } else {
-        try {
-          // Get user document once first (don't wait for stream)
-          final userModel = await _repo.getCurrentUserModel();
-          if (mounted) {
-            if (userModel != null) {
-              state = state.copyWith(
-                user: userModel,
-                isLoading: false,
-                clearError: true,
-              );
-            } else {
-              // User exists in Auth but not in Firestore
-              // Create a basic profile automatically
-              final now = DateTime.now();
-              final basicUser = UserModel(
-                uid: firebaseUser.uid,
-                email: firebaseUser.email ?? '',
-                displayName:
-                    firebaseUser.displayName ??
-                    (firebaseUser.email?.split('@').first ?? 'User'),
-                role: UserRole.investor,
-                isVerified: false,
-                createdAt: now,
-                updatedAt: now,
-              );
-              state = state.copyWith(
-                user: basicUser,
-                isLoading: false,
-                clearError: true,
-              );
-            }
-          }
+        return;
+      }
 
-          // Then keep listening for real-time updates
-          _repo.userStream(firebaseUser.uid).listen(
-            (updatedUser) {
-              if (mounted && updatedUser != null) {
-                state = state.copyWith(
-                  user: updatedUser,
-                  isLoading: false,
-                );
-              }
-            },
-            onError: (_) {}, // silent — we already have the user
+      try {
+        // Get user immediately — do NOT wait for stream
+        final userModel = await _repo.getCurrentUserModel();
+
+        if (!mounted) return;
+
+        if (userModel != null) {
+          // Set authenticated immediately — no delay
+          state = state.copyWith(
+            user: userModel,
+            isLoading: false,
+            clearError: true,
           );
-        } catch (e) {
-          if (mounted) {
-            state = state.copyWith(isLoading: false, clearUser: true);
-          }
+        } else {
+          // Create basic profile if Firestore doc missing
+          final now = DateTime.now();
+          final basicUser = UserModel(
+            uid: firebaseUser.uid,
+            email: firebaseUser.email ?? '',
+            displayName: firebaseUser.displayName ??
+                firebaseUser.email?.split('@').first ??
+                'User',
+            role: UserRole.investor,
+            isVerified: false,
+            createdAt: now,
+            updatedAt: now,
+          );
+
+          // Save to Firestore
+          await _repo.createUserDocument(basicUser);
+
+          if (!mounted) return;
+          state = state.copyWith(
+            user: basicUser,
+            isLoading: false,
+            clearError: true,
+          );
+        }
+
+        // Then listen for real-time profile updates silently
+        _repo.userStream(firebaseUser.uid).listen(
+          (updatedUser) {
+            if (mounted && updatedUser != null) {
+              state = state.copyWith(user: updatedUser);
+            }
+          },
+          onError: (_) {}, // silent — we already have the user
+        );
+      } catch (e) {
+        if (mounted) {
+          state = state.copyWith(isLoading: false, clearUser: true);
         }
       }
     },
@@ -119,10 +123,19 @@ class AuthNotifier extends StateNotifier<AuthState> {
   }) async {
     state = state.copyWith(isLoading: true, clearError: true);
     try {
-      await _repo.login(email: email, password: password);
+      final userModel = await _repo.login(email: email, password: password);
+      if (mounted) {
+        state = state.copyWith(
+          user: userModel,
+          isLoading: false,
+          clearError: true,
+        );
+      }
     } catch (e, stack) {
       final err = ErrorHandler.handle(e, stack);
-      state = state.copyWith(isLoading: false, error: err);
+      if (mounted) {
+        state = state.copyWith(isLoading: false, error: err);
+      }
       rethrow;
     }
   }

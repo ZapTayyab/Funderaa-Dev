@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../core/constants/app_colors.dart';
+import '../../core/theme/app_theme.dart';
 
 class LoadingIndicator extends StatelessWidget {
   final Color? color;
@@ -19,7 +19,7 @@ class LoadingIndicator extends StatelessWidget {
       child: CircularProgressIndicator(
         strokeWidth: 2.5,
         valueColor: AlwaysStoppedAnimation<Color>(
-          color ?? AppColors.primary,
+          color ?? AppTheme.primary,
         ),
       ),
     );

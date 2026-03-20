@@ -1,69 +1,109 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/startup_repository.dart';
-import '../../../core/errors/error_handler.dart';
-import 'startup_state.dart';
+import '../../funding_rounds/data/round_repository.dart';
+import '../../../shared/models/startup_model.dart';
+import '../../../shared/models/funding_round_model.dart';
+import '../../auth/domain/auth_notifier.dart';
 
-final startupRepositoryProvider = Provider<StartupRepository>((ref) => StartupRepository());
+final startupRepositoryProvider =
+    Provider<StartupRepository>((ref) => StartupRepository());
 
-final approvedStartupsProvider = StreamProvider<List<dynamic>>((ref) {
+final approvedStartupsProvider = StreamProvider<List<StartupModel>>((ref) {
   return ref.read(startupRepositoryProvider).watchApprovedStartups();
 });
 
-final founderStartupsProvider = StreamProvider.family<List<dynamic>, String>((ref, uid) {
-  return ref.read(startupRepositoryProvider).watchFounderStartups(uid);
+final allStartupsProvider = StreamProvider<List<StartupModel>>((ref) {
+  final auth = ref.watch(authNotifierProvider);
+  if (auth.isLoading || auth.user == null) return const Stream.empty();
+  return ref.read(startupRepositoryProvider).watchAllStartups();
 });
 
-final pendingStartupsProvider = StreamProvider<List<dynamic>>((ref) {
+final founderStartupsProvider =
+    StreamProvider.family<List<StartupModel>, String>((ref, founderId) {
+  final auth = ref.watch(authNotifierProvider);
+  if (auth.isLoading || auth.user == null) return const Stream.empty();
+  return ref.read(startupRepositoryProvider).watchFounderStartups(founderId);
+});
+
+final pendingStartupsProvider =
+    StreamProvider<List<StartupModel>>((ref) {
+  final auth = ref.watch(authNotifierProvider);
+  if (auth.isLoading || auth.user == null) return const Stream.empty();
   return ref.read(startupRepositoryProvider).watchPendingStartups();
 });
 
-final startupDetailProvider = StreamProvider.family<dynamic, String>((ref, startupId) {
+final startupDetailProvider =
+    StreamProvider.family<StartupModel?, String>((ref, startupId) {
+  final auth = ref.watch(authNotifierProvider);
+  if (auth.isLoading || auth.user == null) return const Stream.empty();
   return ref.read(startupRepositoryProvider).watchStartup(startupId);
 });
 
-final startupFormNotifierProvider =
-    StateNotifierProvider<StartupFormNotifier, StartupDetailState>((ref) {
-  return StartupFormNotifier(ref.read(startupRepositoryProvider));
+final startupRoundsProvider =
+    StreamProvider.family<List<FundingRoundModel>, String>((ref, startupId) {
+  final auth = ref.watch(authNotifierProvider);
+  if (auth.isLoading || auth.user == null) return const Stream.empty();
+  return ref.read(roundRepositoryProvider).watchStartupRounds(startupId);
 });
 
-class StartupFormNotifier extends StateNotifier<StartupDetailState> {
-  final StartupRepository _repo;
+class StartupFormState {
+  final bool isLoading;
+  final String? error;
+  final bool success;
 
-  StartupFormNotifier(this._repo) : super(const StartupDetailState());
+  const StartupFormState({
+    this.isLoading = false,
+    this.error,
+    this.success = false,
+  });
 
-  Future<void> createStartup(Map<String, dynamic> data) async {
-    state = state.copyWith(isSubmitting: true, clearError: true);
-    try {
-      await _repo.createStartup(data);
-      state = state.copyWith(isSubmitting: false);
-    } catch (e, stack) {
-      final err = ErrorHandler.handle(e, stack);
-      state = state.copyWith(isSubmitting: false, error: err);
-      rethrow;
-    }
-  }
+  bool get isSubmitting => isLoading;
 
-  Future<void> updateStartup(String startupId, Map<String, dynamic> data) async {
-    state = state.copyWith(isSubmitting: true, clearError: true);
-    try {
-      await _repo.updateStartup(startupId, data);
-      state = state.copyWith(isSubmitting: false);
-    } catch (e, stack) {
-      final err = ErrorHandler.handle(e, stack);
-      state = state.copyWith(isSubmitting: false, error: err);
-      rethrow;
-    }
-  }
-
-  Future<void> deleteStartup(String startupId) async {
-    state = state.copyWith(isSubmitting: true, clearError: true);
-    try {
-      await _repo.deleteStartup(startupId);
-      state = state.copyWith(isSubmitting: false);
-    } catch (e, stack) {
-      final err = ErrorHandler.handle(e, stack);
-      state = state.copyWith(isSubmitting: false, error: err);
-      rethrow;
-    }
+  StartupFormState copyWith({
+    bool? isLoading,
+    String? error,
+    bool? success,
+  }) {
+    return StartupFormState(
+      isLoading: isLoading ?? this.isLoading,
+      error: error,
+      success: success ?? this.success,
+    );
   }
 }
+
+class StartupFormNotifier extends StateNotifier<StartupFormState> {
+  final StartupRepository _repo;
+
+  StartupFormNotifier(this._repo) : super(const StartupFormState());
+
+  Future<void> createStartup(Map<String, dynamic> data) async {
+    state = state.copyWith(isLoading: true, error: null);
+    try {
+      await _repo.createStartup(data);
+      state = state.copyWith(isLoading: false, success: true);
+    } catch (e) {
+      state = state.copyWith(isLoading: false, error: e.toString());
+      rethrow;
+    }
+  }
+
+  Future<void> updateStartup(
+      String startupId, Map<String, dynamic> data) async {
+    state = state.copyWith(isLoading: true, error: null);
+    try {
+      await _repo.updateStartup(startupId, data);
+      state = state.copyWith(isLoading: false, success: true);
+    } catch (e) {
+      state = state.copyWith(isLoading: false, error: e.toString());
+      rethrow;
+    }
+  }
+
+  void reset() => state = const StartupFormState();
+}
+
+final startupFormNotifierProvider =
+    StateNotifierProvider<StartupFormNotifier, StartupFormState>(
+  (ref) => StartupFormNotifier(ref.read(startupRepositoryProvider)),
+);

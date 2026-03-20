@@ -12,7 +12,7 @@ import '../../../core/utils/validators.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_text_field.dart';
-import '../../../core/constants/app_colors.dart';
+import '../../../core/theme/app_theme.dart';
 
 class CreateRoundScreen extends ConsumerStatefulWidget {
   final String startupId;
@@ -72,7 +72,7 @@ class _CreateRoundScreenState extends ConsumerState<CreateRoundScreen> {
     } catch (e) {
       if (mounted) {
         context.showSnackBar(
-          ref.read(roundFormNotifierProvider).error?.message ??
+        ref.read(roundFormNotifierProvider).error ??
               'Failed to create round',
           isError: true,
         );
@@ -140,9 +140,9 @@ class _CreateRoundScreenState extends ConsumerState<CreateRoundScreen> {
                   trailing: const Icon(Icons.chevron_right),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(AppSizes.radiusMd),
-                    side: const BorderSide(color: AppColors.grey300),
+                    side: const BorderSide(color: AppTheme.border),
                   ),
-                  tileColor: AppColors.white,
+                  tileColor: AppTheme.surface,
                 ),
                 const SizedBox(height: AppSizes.xl),
                 AppButton(

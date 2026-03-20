@@ -3,183 +3,156 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../domain/auth_notifier.dart';
-import '../../../core/constants/app_colors.dart';
-import '../../../core/constants/app_strings.dart';
 import '../../../core/routing/route_names.dart';
+import '../../../core/theme/app_theme.dart';
 
 class SplashScreen extends ConsumerStatefulWidget {
   const SplashScreen({super.key});
 
   @override
-  ConsumerState<SplashScreen> createState() => _SplashScreenState();
+  ConsumerState<SplashScreen> createState() =>
+      _SplashScreenState();
 }
 
 class _SplashScreenState extends ConsumerState<SplashScreen>
     with TickerProviderStateMixin {
-  late AnimationController _masterController;
-  late AnimationController _particleController;
-  late AnimationController _pulseController;
-  late AnimationController _orbitController;
+  // Animation controllers
+  late AnimationController _masterCtrl;
+  late AnimationController _particleCtrl;
+  late AnimationController _pulseCtrl;
+  late AnimationController _orbitCtrl;
 
+  // Animations
   late Animation<double> _logoScale;
   late Animation<double> _logoOpacity;
-  late Animation<double> _taglineOpacity;
-  late Animation<Offset> _taglineSlide;
-  late Animation<double> _badgeOpacity;
-  late Animation<double> _statsOpacity;
-  late Animation<double> _progressAnim;
-  late Animation<double> _pulseAnim;
-  late Animation<double> _orbitAnim;
+  late Animation<double> _contentOpacity;
+  late Animation<Offset> _contentSlide;
 
+  // Onboarding
+  final PageController _pageCtrl = PageController();
   int _currentPage = 0;
-  final PageController _pageController = PageController();
 
-  final List<_OnboardPage> _pages = const [
-    _OnboardPage(
+  static const _pages = [
+    _OnboardData(
       icon: Icons.rocket_launch_rounded,
       title: 'Launch Your Startup',
       subtitle:
-          'Connect with top-tier investors and raise the capital you need to scale fast.',
-      gradient: AppColors.primaryGradient,
+          'Build your profile, pitch to investors, and raise the capital you need to scale faster.',
+      gradient: AppTheme.primaryGradient,
     ),
-    _OnboardPage(
+    _OnboardData(
       icon: Icons.trending_up_rounded,
-      title: 'Invest in the Future',
+      title: 'Invest With Confidence',
       subtitle:
-          'Discover high-potential startups and diversify your portfolio with confidence.',
-      gradient: AppColors.greenGradient,
+          'Discover vetted high-potential startups and diversify your portfolio with ease.',
+      gradient: AppTheme.greenGradient,
     ),
-    _OnboardPage(
-      icon: Icons.link,
+    _OnboardData(
+      icon: Icons.link_rounded,
       title: 'Blockchain Secured',
       subtitle:
-          'Every investment is recorded immutably on the Ethereum blockchain for full transparency.',
-      gradient: AppColors.blockchainGradient,
+          'Every investment is recorded immutably on the Ethereum blockchain. Fully transparent.',
+      gradient: AppTheme.blockchainGradient,
     ),
   ];
 
   @override
   void initState() {
     super.initState();
-
-    _masterController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 2400),
-    );
-    _particleController = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 5),
-    )..repeat();
-    _pulseController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1800),
-    )..repeat(reverse: true);
-    _orbitController = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 7),
-    )..repeat();
-
     _setupAnimations();
-    _masterController.forward();
+    _masterCtrl.forward();
   }
 
   void _setupAnimations() {
+    _masterCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1800),
+    );
+
+    _particleCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 6),
+    )..repeat();
+
+    _pulseCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1800),
+    )..repeat(reverse: true);
+
+    _orbitCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 8),
+    )..repeat();
+
     _logoScale = TweenSequence([
       TweenSequenceItem(
         tween: Tween(begin: 0.0, end: 1.12)
-            .chain(CurveTween(curve: Curves.easeOut)),
-        weight: 60,
+            .chain(CurveTween(curve: Curves.easeOutBack)),
+        weight: 65,
       ),
       TweenSequenceItem(
         tween: Tween(begin: 1.12, end: 1.0)
-            .chain(CurveTween(curve: Curves.easeInOut)),
-        weight: 40,
+            .chain(CurveTween(curve: Curves.easeOut)),
+        weight: 35,
       ),
     ]).animate(CurvedAnimation(
-      parent: _masterController,
-      curve: const Interval(0.0, 0.45),
+      parent: _masterCtrl,
+      curve: const Interval(0.0, 0.5),
     ));
 
-    _logoOpacity = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(
-        parent: _masterController,
-        curve: const Interval(0.0, 0.3, curve: Curves.easeIn),
-      ),
-    );
+    _logoOpacity = Tween<double>(begin: 0.0, end: 1.0)
+        .animate(CurvedAnimation(
+      parent: _masterCtrl,
+      curve: const Interval(0.0, 0.35, curve: Curves.easeIn),
+    ));
 
-    _taglineOpacity = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(
-        parent: _masterController,
-        curve: const Interval(0.3, 0.6, curve: Curves.easeIn),
-      ),
-    );
+    _contentOpacity = Tween<double>(begin: 0.0, end: 1.0)
+        .animate(CurvedAnimation(
+      parent: _masterCtrl,
+      curve: const Interval(0.4, 0.8, curve: Curves.easeIn),
+    ));
 
-    _taglineSlide = Tween<Offset>(
-      begin: const Offset(0, 0.3),
+    _contentSlide = Tween<Offset>(
+      begin: const Offset(0, 0.2),
       end: Offset.zero,
     ).animate(CurvedAnimation(
-      parent: _masterController,
-      curve: const Interval(0.3, 0.65, curve: Curves.easeOut),
+      parent: _masterCtrl,
+      curve: const Interval(0.4, 0.82, curve: Curves.easeOut),
     ));
-
-    _badgeOpacity = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(
-        parent: _masterController,
-        curve: const Interval(0.55, 0.78, curve: Curves.easeIn),
-      ),
-    );
-
-    _statsOpacity = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(
-        parent: _masterController,
-        curve: const Interval(0.72, 0.92, curve: Curves.easeIn),
-      ),
-    );
-
-    _progressAnim = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(
-        parent: _masterController,
-        curve: const Interval(0.78, 1.0, curve: Curves.easeInOut),
-      ),
-    );
-
-    _pulseAnim = Tween<double>(begin: 0.94, end: 1.07).animate(
-      CurvedAnimation(parent: _pulseController, curve: Curves.easeInOut),
-    );
-
-    _orbitAnim = Tween<double>(begin: 0.0, end: 2 * pi).animate(
-      CurvedAnimation(parent: _orbitController, curve: Curves.linear),
-    );
   }
 
   @override
   void dispose() {
-    _masterController.dispose();
-    _particleController.dispose();
-    _pulseController.dispose();
-    _orbitController.dispose();
-    _pageController.dispose();
+    _masterCtrl.dispose();
+    _particleCtrl.dispose();
+    _pulseCtrl.dispose();
+    _orbitCtrl.dispose();
+    _pageCtrl.dispose();
     super.dispose();
   }
 
-  void _navigateToApp() {
-    if (!mounted) return;
-    final authState = ref.read(authNotifierProvider);
-    if (authState.isAuthenticated) {
-      context.go(RouteNames.dashboard);
-    } else {
-      context.go(RouteNames.login);
-    }
+  void _navigate() {
+  if (!mounted) return;
+  // Wait for auth to resolve before navigating
+  final auth = ref.read(authNotifierProvider);
+  if (auth.isLoading) {
+    // Auth still loading, wait a moment
+    Future.delayed(const Duration(milliseconds: 500), _navigate);
+    return;
   }
+  context.go(
+    auth.isAuthenticated ? RouteNames.dashboard : RouteNames.login,
+  );
+}
 
   void _nextPage() {
     if (_currentPage < _pages.length - 1) {
-      _pageController.nextPage(
-        duration: const Duration(milliseconds: 400),
+      _pageCtrl.nextPage(
+        duration: const Duration(milliseconds: 380),
         curve: Curves.easeInOut,
       );
     } else {
-      _navigateToApp();
+      _navigate();
     }
   }
 
@@ -189,112 +162,181 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
 
     return Scaffold(
       body: Container(
-        decoration: const BoxDecoration(gradient: AppColors.splashGradient),
+        width: double.infinity,
+        height: double.infinity,
+        decoration: const BoxDecoration(
+          gradient: AppTheme.entryGradient,
+        ),
         child: Stack(
           children: [
-            // Grid background
-            CustomPaint(painter: _GridPainter(), size: size),
+            // Background grid
+            CustomPaint(
+              painter: _GridPainter(),
+              size: size,
+            ),
 
-            // Particles
+            // Floating particles
             AnimatedBuilder(
-              animation: _particleController,
+              animation: _particleCtrl,
               builder: (_, __) => CustomPaint(
-                painter: _ParticlePainter(_particleController.value),
+                painter:
+                    _ParticlePainter(_particleCtrl.value),
                 size: size,
               ),
             ),
 
             // Glow orbs
             Positioned(
-              top: size.height * 0.04,
-              right: -70,
+              top: -80,
+              right: -80,
               child: _GlowOrb(
-                  size: 280,
-                  color: const Color(0xFF1A73E8).withOpacity(0.18)),
+                size: 300,
+                color: AppTheme.primary.withOpacity(0.18),
+              ),
             ),
             Positioned(
-              bottom: size.height * 0.12,
-              left: -90,
+              bottom: size.height * 0.18,
+              left: -100,
               child: _GlowOrb(
-                  size: 320,
-                  color: const Color(0xFF00C896).withOpacity(0.12)),
+                size: 320,
+                color: AppTheme.secondary.withOpacity(0.10),
+              ),
             ),
             Positioned(
-              top: size.height * 0.38,
-              right: size.width * 0.1,
+              top: size.height * 0.42,
+              right: size.width * 0.05,
               child: _GlowOrb(
-                  size: 160,
-                  color: const Color(0xFF7B2FBE).withOpacity(0.10)),
+                size: 140,
+                color: const Color(0xFF7B2FBE)
+                    .withOpacity(0.08),
+              ),
             ),
 
             // Main content
             SafeArea(
               child: Column(
                 children: [
-                  // ── Top section: logo + brand ──────────────
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 32),
+
+                  // ── Logo ───────────────────────────────
                   AnimatedBuilder(
                     animation: Listenable.merge([
-                      _masterController,
-                      _pulseController,
-                      _orbitController,
+                      _masterCtrl,
+                      _pulseCtrl,
+                      _orbitCtrl,
                     ]),
                     builder: (_, __) => Opacity(
-                      opacity: _logoOpacity.value,
+                      opacity: _logoOpacity.value.clamp(
+                          0.0, 1.0),
                       child: Transform.scale(
                         scale: _logoScale.value,
-                        child: _LogoWithOrbit(
-                          pulseScale: _pulseAnim.value,
-                          orbitAngle: _orbitAnim.value,
+                        child: _LogoWidget(
+                          pulseScale: (Tween<double>(
+                                    begin: 0.94,
+                                    end: 1.06,
+                                  )
+                                      .animate(CurvedAnimation(
+                                    parent: _pulseCtrl,
+                                    curve: Curves.easeInOut,
+                                  )))
+                              .value,
+                          orbitAngle:
+                              (Tween<double>(
+                                        begin: 0.0,
+                                        end: 2 * pi,
+                                      )
+                                          .animate(
+                                              CurvedAnimation(
+                                    parent: _orbitCtrl,
+                                    curve: Curves.linear,
+                                  )))
+                                  .value,
                         ),
                       ),
                     ),
                   ),
 
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 24),
 
-                  // Brand name
+                  // ── Brand name ─────────────────────────
                   AnimatedBuilder(
-                    animation: _masterController,
+                    animation: _masterCtrl,
                     builder: (_, __) => FadeTransition(
-                      opacity: _taglineOpacity,
+                      opacity: _contentOpacity,
                       child: SlideTransition(
-                        position: _taglineSlide,
+                        position: _contentSlide,
                         child: Column(
                           children: [
+                            // App name
                             RichText(
                               text: const TextSpan(
                                 children: [
                                   TextSpan(
-                                    text: 'Venture',
+                                    text: 'Funder',
                                     style: TextStyle(
                                       fontSize: 38,
-                                      fontWeight: FontWeight.w300,
+                                      fontWeight:
+                                          FontWeight.w300,
                                       color: Colors.white,
-                                      letterSpacing: 1,
+                                      letterSpacing: 0.5,
                                     ),
                                   ),
                                   TextSpan(
-                                    text: 'Link',
+                                    text: 'aa',
                                     style: TextStyle(
                                       fontSize: 38,
-                                      fontWeight: FontWeight.w800,
-                                      color: Color(0xFF1A73E8),
-                                      letterSpacing: 1,
+                                      fontWeight:
+                                          FontWeight.w800,
+                                      color:
+                                          AppTheme.primary,
+                                      letterSpacing: 0.5,
                                     ),
                                   ),
                                 ],
                               ),
                             ),
+
                             const SizedBox(height: 6),
+
+                            // Tagline
                             Text(
-                              AppStrings.tagline,
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: Colors.white.withOpacity(0.5),
-                                letterSpacing: 3,
-                                fontWeight: FontWeight.w300,
-                              ),
+                           'CONNECT  ·  FUND  ·  GROW',
+                            style: TextStyle(
+                            color: Colors.white.withOpacity(0.4),
+                            fontSize: 11,
+                            letterSpacing: 3,
+                            fontWeight: FontWeight.w400,
+                            ),
+                           ),
+
+                            const SizedBox(height: 18),
+
+                            // Feature badges
+                            Row(
+                              mainAxisAlignment:
+                                  MainAxisAlignment.center,
+                              children: const [
+                                _Badge(
+                                  icon: Icons.link_rounded,
+                                  label: 'Blockchain',
+                                  gradient: AppTheme
+                                      .blockchainGradient,
+                                ),
+                                SizedBox(width: 8),
+                                _Badge(
+                                  icon: Icons.shield_outlined,
+                                  label: 'Secure',
+                                  gradient:
+                                      AppTheme.greenGradient,
+                                ),
+                                SizedBox(width: 8),
+                                _Badge(
+                                  icon: Icons.bolt_rounded,
+                                  label: 'Fast',
+                                  gradient:
+                                      AppTheme.goldGradient,
+                                ),
+                              ],
                             ),
                           ],
                         ),
@@ -304,62 +346,40 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
 
                   const SizedBox(height: 20),
 
-                  // Badges
+                  // ── Stats bar ──────────────────────────
                   AnimatedBuilder(
-                    animation: _masterController,
-                    builder: (_, __) => Opacity(
-                      opacity: _badgeOpacity.value,
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: const [
-                          _Badge(
-                              icon: Icons.link,
-                              label: 'Blockchain',
-                              gradient: AppColors.blockchainGradient),
-                          SizedBox(width: 8),
-                          _Badge(
-                              icon: Icons.shield_outlined,
-                              label: 'Secure',
-                              gradient: AppColors.greenGradient),
-                          SizedBox(width: 8),
-                          _Badge(
-                              icon: Icons.bolt,
-                              label: 'Fast',
-                              gradient: AppColors.goldGradient),
-                        ],
-                      ),
-                    ),
-                  ),
-
-                  const SizedBox(height: 16),
-
-                  // Stats bar
-                  AnimatedBuilder(
-                    animation: _masterController,
-                    builder: (_, __) => Opacity(
-                      opacity: _statsOpacity.value,
-                      child: Container(
-                        margin:
-                            const EdgeInsets.symmetric(horizontal: 28),
+                    animation: _masterCtrl,
+                    builder: (_, __) => FadeTransition(
+                      opacity: _contentOpacity,
+                      child: Padding(
                         padding: const EdgeInsets.symmetric(
-                            vertical: 14, horizontal: 20),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.05),
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                            color: Colors.white.withOpacity(0.08),
+                            horizontal: 28),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            vertical: 14,
+                            horizontal: 24,
                           ),
-                        ),
-                        child: Row(
-                          mainAxisAlignment:
-                              MainAxisAlignment.spaceEvenly,
-                          children: [
-                            _StatItem('500+', 'Startups'),
-                            _VertDivider(),
-                            _StatItem('\$2M+', 'Raised'),
-                            _VertDivider(),
-                            _StatItem('1K+', 'Investors'),
-                          ],
+                          decoration: BoxDecoration(
+                            color:
+                                Colors.white.withOpacity(0.05),
+                            borderRadius:
+                                BorderRadius.circular(14),
+                            border: Border.all(
+                              color: Colors.white
+                                  .withOpacity(0.08),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisAlignment:
+                                MainAxisAlignment.spaceEvenly,
+                            children: [
+                              _Stat('500+', 'Startups'),
+                              _VertLine(),
+                              _Stat('\$2M+', 'Raised'),
+                              _VertLine(),
+                              _Stat('1K+', 'Investors'),
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -367,20 +387,21 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
 
                   const SizedBox(height: 20),
 
-                  // ── Onboarding pages ───────────────────────
+                  // ── Onboarding cards ───────────────────
                   AnimatedBuilder(
-                    animation: _masterController,
-                    builder: (_, __) => Opacity(
-                      opacity: _statsOpacity.value,
+                    animation: _masterCtrl,
+                    builder: (_, __) => FadeTransition(
+                      opacity: _contentOpacity,
                       child: SizedBox(
-                        height: 160,
+                        height: 138,
                         child: PageView.builder(
-                          controller: _pageController,
-                          onPageChanged: (i) =>
-                              setState(() => _currentPage = i),
+                          controller: _pageCtrl,
+                          onPageChanged: (i) => setState(
+                              () => _currentPage = i),
                           itemCount: _pages.length,
                           itemBuilder: (_, i) =>
-                              _OnboardCard(page: _pages[i]),
+                              _OnboardCard(
+                                  page: _pages[i]),
                         ),
                       ),
                     ),
@@ -388,27 +409,33 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
 
                   const SizedBox(height: 16),
 
-                  // Page dots
+                  // ── Page dots ──────────────────────────
                   AnimatedBuilder(
-                    animation: _masterController,
-                    builder: (_, __) => Opacity(
-                      opacity: _statsOpacity.value,
+                    animation: _masterCtrl,
+                    builder: (_, __) => FadeTransition(
+                      opacity: _contentOpacity,
                       child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
+                        mainAxisAlignment:
+                            MainAxisAlignment.center,
                         children: List.generate(
                           _pages.length,
                           (i) => AnimatedContainer(
-                            duration:
-                                const Duration(milliseconds: 300),
-                            margin: const EdgeInsets.symmetric(
-                                horizontal: 3),
-                            width: _currentPage == i ? 22 : 6,
+                            duration: const Duration(
+                                milliseconds: 280),
+                            curve: Curves.easeOut,
+                            margin:
+                                const EdgeInsets.symmetric(
+                                    horizontal: 3),
+                            width:
+                                _currentPage == i ? 22 : 6,
                             height: 6,
                             decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(3),
+                              borderRadius:
+                                  BorderRadius.circular(999),
                               color: _currentPage == i
-                                  ? const Color(0xFF1A73E8)
-                                  : Colors.white.withOpacity(0.25),
+                                  ? AppTheme.primary
+                                  : Colors.white
+                                      .withOpacity(0.2),
                             ),
                           ),
                         ),
@@ -418,90 +445,33 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
 
                   const Spacer(),
 
-                  // ── Bottom navigation buttons ──────────────
+                  // ── Skip / Next buttons ────────────────
                   AnimatedBuilder(
-                    animation: _masterController,
-                    builder: (_, __) => Opacity(
-                      opacity: _statsOpacity.value,
+                    animation: _masterCtrl,
+                    builder: (_, __) => FadeTransition(
+                      opacity: _contentOpacity,
                       child: Padding(
-                        padding: const EdgeInsets.fromLTRB(28, 0, 28, 32),
+                        padding: EdgeInsets.fromLTRB(
+                          24,
+                          0,
+                          24,
+                          MediaQuery.of(context)
+                                  .padding
+                                  .bottom +
+                              20,
+                        ),
                         child: Row(
                           children: [
                             // Skip button
-                            GestureDetector(
-                              onTap: _navigateToApp,
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 22, vertical: 14),
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withOpacity(0.07),
-                                  borderRadius:
-                                      BorderRadius.circular(14),
-                                  border: Border.all(
-                                    color:
-                                        Colors.white.withOpacity(0.12),
-                                  ),
-                                ),
-                                child: Text(
-                                  'Skip',
-                                  style: TextStyle(
-                                    color:
-                                        Colors.white.withOpacity(0.6),
-                                    fontWeight: FontWeight.w500,
-                                    fontSize: 14,
-                                  ),
-                                ),
-                              ),
-                            ),
+                            _SkipButton(onTap: _navigate),
 
                             const Spacer(),
 
-                            // Next / Get Started button
-                            GestureDetector(
+                            // Next / Get Started
+                            _NextButton(
+                              isLast: _currentPage ==
+                                  _pages.length - 1,
                               onTap: _nextPage,
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 28, vertical: 14),
-                                decoration: BoxDecoration(
-                                  gradient:
-                                      AppColors.primaryGradient,
-                                  borderRadius:
-                                      BorderRadius.circular(14),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: const Color(0xFF1A73E8)
-                                          .withOpacity(0.4),
-                                      blurRadius: 20,
-                                      offset: const Offset(0, 6),
-                                    ),
-                                  ],
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(
-                                      _currentPage ==
-                                              _pages.length - 1
-                                          ? 'Get Started'
-                                          : 'Next',
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontWeight: FontWeight.w700,
-                                        fontSize: 14,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 6),
-                                    Icon(
-                                      _currentPage ==
-                                              _pages.length - 1
-                                          ? Icons.arrow_forward_rounded
-                                          : Icons.chevron_right,
-                                      color: Colors.white,
-                                      size: 18,
-                                    ),
-                                  ],
-                                ),
-                              ),
                             ),
                           ],
                         ),
@@ -518,15 +488,14 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
   }
 }
 
-// ── Onboard data ─────────────────────────────────────────────
-
-class _OnboardPage {
+// ── Data model ────────────────────────────────────────────────
+class _OnboardData {
   final IconData icon;
   final String title;
   final String subtitle;
   final LinearGradient gradient;
 
-  const _OnboardPage({
+  const _OnboardData({
     required this.icon,
     required this.title,
     required this.subtitle,
@@ -534,24 +503,26 @@ class _OnboardPage {
   });
 }
 
-// ── Onboard card ─────────────────────────────────────────────
-
+// ── Onboarding card ───────────────────────────────────────────
 class _OnboardCard extends StatelessWidget {
-  final _OnboardPage page;
+  final _OnboardData page;
   const _OnboardCard({required this.page});
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 28),
-      padding: const EdgeInsets.all(20),
+      margin: const EdgeInsets.symmetric(horizontal: 24),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.05),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.white.withOpacity(0.09)),
+        color: Colors.white.withOpacity(0.055),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: Colors.white.withOpacity(0.1),
+        ),
       ),
       child: Row(
         children: [
+          // Icon container
           Container(
             width: 56,
             height: 56,
@@ -560,15 +531,23 @@ class _OnboardCard extends StatelessWidget {
               borderRadius: BorderRadius.circular(16),
               boxShadow: [
                 BoxShadow(
-                  color: page.gradient.colors.first.withOpacity(0.35),
-                  blurRadius: 16,
+                  color: page.gradient.colors.first
+                      .withOpacity(0.35),
+                  blurRadius: 14,
                   offset: const Offset(0, 4),
                 ),
               ],
             ),
-            child: Icon(page.icon, color: Colors.white, size: 28),
+            child: Icon(
+              page.icon,
+              color: Colors.white,
+              size: 28,
+            ),
           ),
+
           const SizedBox(width: 16),
+
+          // Text
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -579,16 +558,17 @@ class _OnboardCard extends StatelessWidget {
                   style: const TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.w700,
-                    fontSize: 16,
+                    fontSize: 15,
+                    letterSpacing: -0.2,
                   ),
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 5),
                 Text(
                   page.subtitle,
                   style: TextStyle(
-                    color: Colors.white.withOpacity(0.55),
+                    color: Colors.white.withOpacity(0.52),
                     fontSize: 12,
-                    height: 1.5,
+                    height: 1.45,
                   ),
                 ),
               ],
@@ -600,13 +580,12 @@ class _OnboardCard extends StatelessWidget {
   }
 }
 
-// ── Logo with orbit ───────────────────────────────────────────
-
-class _LogoWithOrbit extends StatelessWidget {
+// ── Logo with orbit rings ─────────────────────────────────────
+class _LogoWidget extends StatelessWidget {
   final double pulseScale;
   final double orbitAngle;
 
-  const _LogoWithOrbit({
+  const _LogoWidget({
     required this.pulseScale,
     required this.orbitAngle,
   });
@@ -614,8 +593,8 @@ class _LogoWithOrbit extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      width: 160,
-      height: 160,
+      width: 156,
+      height: 156,
       child: Stack(
         alignment: Alignment.center,
         children: [
@@ -623,30 +602,31 @@ class _LogoWithOrbit extends StatelessWidget {
           Transform.rotate(
             angle: orbitAngle,
             child: Container(
-              width: 152,
-              height: 152,
+              width: 148,
+              height: 148,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color: const Color(0xFF1A73E8).withOpacity(0.25),
+                  color: AppTheme.primary.withOpacity(0.22),
                   width: 1,
                 ),
               ),
               child: Stack(
                 children: [
+                  // Orbiting dot
                   Positioned(
-                    top: 6,
-                    left: 68,
+                    top: 5,
+                    left: 65,
                     child: Container(
-                      width: 9,
-                      height: 9,
-                      decoration: const BoxDecoration(
+                      width: 10,
+                      height: 10,
+                      decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: Color(0xFF00C896),
+                        color: AppTheme.secondary,
                         boxShadow: [
                           BoxShadow(
-                            color: Color(0xFF00C896),
-                            blurRadius: 8,
+                            color: AppTheme.secondary,
+                            blurRadius: 10,
                             spreadRadius: 2,
                           ),
                         ],
@@ -657,56 +637,64 @@ class _LogoWithOrbit extends StatelessWidget {
               ),
             ),
           ),
-          // Inner orbit
+
+          // Inner orbit (counter-rotating)
           Transform.rotate(
             angle: -orbitAngle * 1.6,
             child: Container(
-              width: 112,
-              height: 112,
+              width: 110,
+              height: 110,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color: const Color(0xFF7B2FBE).withOpacity(0.2),
+                  color: Colors.white.withOpacity(0.07),
                   width: 1,
                 ),
               ),
             ),
           ),
+
           // Pulse glow
           Transform.scale(
             scale: pulseScale,
             child: Container(
-              width: 96,
-              height: 96,
+              width: 92,
+              height: 92,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 gradient: RadialGradient(
                   colors: [
-                    const Color(0xFF1A73E8).withOpacity(0.35),
+                    AppTheme.primary.withOpacity(0.28),
                     Colors.transparent,
                   ],
                 ),
               ),
             ),
           ),
-          // Core logo
+
+          // Core logo circle
           Container(
-            width: 82,
-            height: 82,
+            width: 78,
+            height: 78,
             decoration: const BoxDecoration(
               shape: BoxShape.circle,
-              gradient: AppColors.primaryGradient,
+              gradient: AppTheme.primaryGradient,
               boxShadow: [
                 BoxShadow(
                   color: Color(0x661A73E8),
                   blurRadius: 28,
                   spreadRadius: 4,
                 ),
+                BoxShadow(
+                  color: Color(0x221A73E8),
+                  blurRadius: 50,
+                  spreadRadius: 12,
+                ),
               ],
             ),
             child: const Icon(
               Icons.rocket_launch_rounded,
-              size: 40,
+              size: 38,
               color: Colors.white,
             ),
           ),
@@ -716,38 +704,109 @@ class _LogoWithOrbit extends StatelessWidget {
   }
 }
 
-// ── Supporting widgets ────────────────────────────────────────
-
-class _GlowOrb extends StatelessWidget {
-  final double size;
-  final Color color;
-  const _GlowOrb({required this.size, required this.color});
+// ── Skip button ───────────────────────────────────────────────
+class _SkipButton extends StatelessWidget {
+  final VoidCallback onTap;
+  const _SkipButton({required this.onTap});
 
   @override
-  Widget build(BuildContext context) => Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: RadialGradient(colors: [color, Colors.transparent]),
+  Widget build(BuildContext context) => GestureDetector(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(
+            horizontal: 22,
+            vertical: 13,
+          ),
+          decoration: BoxDecoration(
+            color: Colors.white.withOpacity(0.07),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: Colors.white.withOpacity(0.1),
+            ),
+          ),
+          child: Text(
+            'Skip',
+            style: TextStyle(
+              color: Colors.white.withOpacity(0.6),
+              fontSize: 14,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
         ),
       );
 }
 
+// ── Next / Get Started button ─────────────────────────────────
+class _NextButton extends StatelessWidget {
+  final bool isLast;
+  final VoidCallback onTap;
+  const _NextButton({required this.isLast, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(
+            horizontal: 26,
+            vertical: 13,
+          ),
+          decoration: BoxDecoration(
+            gradient: AppTheme.primaryGradient,
+            borderRadius: BorderRadius.circular(12),
+            boxShadow: [
+              BoxShadow(
+                color: AppTheme.primary.withOpacity(0.4),
+                blurRadius: 18,
+                offset: const Offset(0, 5),
+              ),
+            ],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                isLast ? 'Get Started' : 'Next',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Icon(
+                isLast
+                    ? Icons.arrow_forward_rounded
+                    : Icons.chevron_right_rounded,
+                color: Colors.white,
+                size: 18,
+              ),
+            ],
+          ),
+        ),
+      );
+}
+
+// ── Small supporting widgets ──────────────────────────────────
 class _Badge extends StatelessWidget {
   final IconData icon;
   final String label;
   final LinearGradient gradient;
-  const _Badge(
-      {required this.icon, required this.label, required this.gradient});
+
+  const _Badge({
+    required this.icon,
+    required this.label,
+    required this.gradient,
+  });
 
   @override
   Widget build(BuildContext context) => Container(
-        padding:
-            const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+        padding: const EdgeInsets.symmetric(
+          horizontal: 10,
+          vertical: 5,
+        ),
         decoration: BoxDecoration(
           gradient: gradient,
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(999),
           boxShadow: [
             BoxShadow(
               color: gradient.colors.first.withOpacity(0.3),
@@ -760,45 +819,57 @@ class _Badge extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(icon, color: Colors.white, size: 11),
-            const SizedBox(width: 5),
-            Text(label,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                )),
+            const SizedBox(width: 4),
+            Text(
+              label,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
           ],
         ),
       );
 }
 
-class _StatItem extends StatelessWidget {
+class _Stat extends StatelessWidget {
   final String value;
   final String label;
-  const _StatItem(this.value, this.label);
+  const _Stat(this.value, this.label);
 
   @override
   Widget build(BuildContext context) => Column(
         children: [
-          Text(value,
-              style: const TextStyle(
-                color: Color(0xFF1A73E8),
-                fontSize: 19,
-                fontWeight: FontWeight.w800,
-              )),
-          Text(label,
-              style: TextStyle(
-                  color: Colors.white.withOpacity(0.45), fontSize: 11)),
+          Text(
+            value,
+            style: const TextStyle(
+              color: AppTheme.primary,
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          Text(
+            label,
+            style: TextStyle(
+              color: Colors.white.withOpacity(0.42),
+              fontSize: 11,
+            ),
+          ),
         ],
       );
 }
 
-class _VertDivider extends StatelessWidget {
+class _VertLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
-      width: 1, height: 28, color: Colors.white.withOpacity(0.1));
+        width: 1,
+        height: 28,
+        color: Colors.white.withOpacity(0.1),
+      );
 }
 
+// ── Custom painters ───────────────────────────────────────────
 class _ParticlePainter extends CustomPainter {
   final double progress;
   _ParticlePainter(this.progress);
@@ -806,16 +877,20 @@ class _ParticlePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()..style = PaintingStyle.fill;
-    for (int i = 0; i < 35; i++) {
-      final x =
-          (i * 137.508 % size.width + progress * ((i % 7) - 3) * 12) %
-              size.width;
-      final y =
-          (i * 97.3 % size.height + progress * ((i % 5) - 2) * 8) %
-              size.height;
-      final opacity = 0.08 + (i % 5) * 0.06;
+    for (int i = 0; i < 36; i++) {
+      final x = (i * 137.508 % size.width +
+              progress * ((i % 7) - 3) * 11) %
+          size.width;
+      final y = (i * 97.3 % size.height +
+              progress * ((i % 5) - 2) * 8) %
+          size.height;
+      final opacity = 0.05 + (i % 5) * 0.025;
       paint.color = Colors.white.withOpacity(opacity);
-      canvas.drawCircle(Offset(x, y), 1.2 + (i % 3), paint);
+      canvas.drawCircle(
+        Offset(x, y),
+        1.0 + (i % 3) * 0.7,
+        paint,
+      );
     }
   }
 
@@ -827,17 +902,37 @@ class _GridPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = Colors.white.withOpacity(0.025)
+      ..color = Colors.white.withOpacity(0.022)
       ..strokeWidth = 1;
-    const spacing = 44.0;
+    const spacing = 46.0;
     for (double x = 0; x < size.width; x += spacing) {
-      canvas.drawLine(Offset(x, 0), Offset(x, size.height), paint);
+      canvas.drawLine(
+          Offset(x, 0), Offset(x, size.height), paint);
     }
     for (double y = 0; y < size.height; y += spacing) {
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), paint);
+      canvas.drawLine(
+          Offset(0, y), Offset(size.width, y), paint);
     }
   }
 
   @override
-  bool shouldRepaint(_) => false;
+  bool shouldRepaint(_GridPainter old) => false;
+}
+
+class _GlowOrb extends StatelessWidget {
+  final double size;
+  final Color color;
+  const _GlowOrb({required this.size, required this.color});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: RadialGradient(
+            colors: [color, Colors.transparent],
+          ),
+        ),
+      );
 }

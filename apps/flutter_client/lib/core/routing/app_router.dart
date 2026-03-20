@@ -22,24 +22,19 @@ import '../../features/investments/presentation/my_investments_screen.dart';
 import '../../features/profile/presentation/profile_screen.dart';
 import '../../features/admin/presentation/admin_startup_list_screen.dart';
 import '../../features/admin/presentation/admin_startup_detail_screen.dart';
+import '../../features/startups/presentation/my_startups_screen.dart';
 import '../../shared/enums/user_role.dart';
+import 'main_layout.dart';
 
 class RouterNotifier extends ChangeNotifier {
   AuthState _authState;
-  bool _initialLoadDone = false;
 
   RouterNotifier(this._authState);
 
   AuthState get authState => _authState;
-  bool get initialLoadDone => _initialLoadDone;
 
   void update(AuthState newState) {
-    final wasLoading = _authState.isLoading;
     _authState = newState;
-    // Mark initial load done once loading finishes the first time
-    if (wasLoading && !newState.isLoading) {
-      _initialLoadDone = true;
-    }
     notifyListeners();
   }
 }
@@ -60,43 +55,35 @@ final routerProvider = Provider<GoRouter>((ref) {
     initialLocation: RouteNames.splash,
     refreshListenable: routerNotifier,
     redirect: (context, state) {
-      final authState = routerNotifier.authState;
-      final isLoading = authState.isLoading;
-      final isAuthenticated = authState.user != null;
-      final initialLoadDone = routerNotifier.initialLoadDone;
-      final path = state.matchedLocation;
+  final authState = routerNotifier.authState;
+  final isAuthenticated = authState.user != null;
+  final isLoading = authState.isLoading;
+  final path = state.matchedLocation;
 
-      final authPaths = [
-        RouteNames.login,
-        RouteNames.register,
-        RouteNames.forgotPassword,
-        RouteNames.splash,
-      ];
+  final authPaths = [
+    RouteNames.login,
+    RouteNames.register,
+    RouteNames.forgotPassword,
+  ];
 
-      // Only block on splash during very first load
-      if (!initialLoadDone && path == RouteNames.splash) return null;
+  // While auth is loading stay put
+  if (isLoading) return null;
 
-      // After initial load — never go back to splash
-      if (initialLoadDone && path == RouteNames.splash) {
-        return isAuthenticated ? RouteNames.dashboard : RouteNames.login;
-      }
+  // Splash — user controls this, never auto redirect TO splash
+  if (path == RouteNames.splash) return null;
 
-      // Not authenticated and trying to access protected route
-      if (!isAuthenticated && !authPaths.contains(path)) {
-        return RouteNames.login;
-      }
+  // Not authenticated → login
+  if (!isAuthenticated && !authPaths.contains(path)) {
+    return RouteNames.login;
+  }
 
-      // Authenticated but on auth pages — go to dashboard
-      if (isAuthenticated &&
-          (path == RouteNames.login ||
-              path == RouteNames.register ||
-              path == RouteNames.forgotPassword ||
-              path == RouteNames.splash)) {
-        return RouteNames.dashboard;
-      }
+  // Authenticated on auth pages → dashboard
+  if (isAuthenticated && authPaths.contains(path)) {
+    return RouteNames.dashboard;
+  }
 
-      return null;
-    },
+  return null;
+},
     routes: [
       GoRoute(
         path: RouteNames.splash,
@@ -114,30 +101,63 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: RouteNames.forgotPassword,
         builder: (_, __) => const ForgotPasswordScreen(),
       ),
-      GoRoute(
-        path: RouteNames.dashboard,
-        builder: (context, state) {
-          final role = routerNotifier.authState.user?.role;
-          return switch (role) {
-            UserRole.admin => const AdminDashboard(),
-            UserRole.entrepreneur => const FounderDashboard(),
-            _ => const InvestorDashboard(),
-          };
-        },
-      ),
-      GoRoute(
-        path: RouteNames.startupList,
-        builder: (_, __) => const StartupListScreen(),
-      ),
-      GoRoute(
-        path: RouteNames.createStartup,
-        builder: (_, __) => const CreateStartupScreen(),
+      ShellRoute(
+        builder: (context, state, child) => MainLayout(child: child),
+        routes: [
+          GoRoute(
+            path: RouteNames.dashboard,
+            builder: (context, state) {
+              final user = routerNotifier.authState.user;
+              debugPrint('=== DASHBOARD ROLE: ${user?.role?.name} ===');
+              return switch (user?.role) {
+                UserRole.admin => const AdminDashboard(),
+                UserRole.entrepreneur => const FounderDashboard(),
+                _ => const InvestorDashboard(),
+              };
+            },
+          ),
+          GoRoute(
+            path: RouteNames.startupList,
+            builder: (_, __) => const StartupListScreen(),
+          ),
+          GoRoute(
+            path: RouteNames.myStartups,
+            builder: (_, __) => const MyStartupsScreen(),
+          ),
+          GoRoute(
+            path: RouteNames.createStartup,
+            builder: (_, __) => const CreateStartupScreen(),
+          ),
+          GoRoute(
+            path: RouteNames.myInvestments,
+            builder: (_, __) => const MyInvestmentsScreen(),
+          ),
+          GoRoute(
+            path: RouteNames.profile,
+            builder: (_, __) => const ProfileScreen(),
+          ),
+        ],
       ),
       GoRoute(
         path: '/startups/:startupId',
-        builder: (_, state) => StartupDetailScreen(
-          startupId: state.pathParameters['startupId']!,
-        ),
+        pageBuilder: (context, state) {
+          final startupId = state.pathParameters['startupId']!;
+          return CustomTransitionPage(
+            key: state.pageKey,
+            child: StartupDetailScreen(startupId: startupId),
+            transitionsBuilder: (context, animation, secondaryAnimation, child) {
+              return SlideTransition(
+                position: animation.drive(
+                  Tween<Offset>(
+                    begin: const Offset(0, 0.1),
+                    end: Offset.zero,
+                  ).chain(CurveTween(curve: Curves.easeOutCubic)),
+                ),
+                child: FadeTransition(opacity: animation, child: child),
+              );
+            },
+          );
+        },
         routes: [
           GoRoute(
             path: 'edit',
@@ -170,26 +190,34 @@ final routerProvider = Provider<GoRouter>((ref) {
         ],
       ),
       GoRoute(
-        path: RouteNames.myInvestments,
-        builder: (_, __) => const MyInvestmentsScreen(),
-      ),
-      GoRoute(
-        path: RouteNames.profile,
-        builder: (_, __) => const ProfileScreen(),
-      ),
-      GoRoute(
         path: RouteNames.adminPanel,
         builder: (_, __) => const AdminStartupListScreen(),
       ),
       GoRoute(
         path: '/admin/startups/:startupId',
-        builder: (_, state) => AdminStartupDetailScreen(
-          startupId: state.pathParameters['startupId']!,
-        ),
+        pageBuilder: (context, state) {
+          final startupId = state.pathParameters['startupId']!;
+          return CustomTransitionPage(
+            key: state.pageKey,
+            child: AdminStartupDetailScreen(startupId: startupId),
+            transitionsBuilder: (context, animation, secondaryAnimation, child) {
+              return SlideTransition(
+                position: animation.drive(
+                  Tween<Offset>(
+                    begin: const Offset(0, 0.1),
+                    end: Offset.zero,
+                  ).chain(CurveTween(curve: Curves.easeOutCubic)),
+                ),
+                child: FadeTransition(opacity: animation, child: child),
+              );
+            },
+          );
+        },
       ),
     ],
     errorBuilder: (context, state) => Scaffold(
-      body: Center(child: Text('Page not found: ${state.error}')),
+      body: Center(
+          child: Text('Page not found: ${state.error}')),
     ),
   );
 });

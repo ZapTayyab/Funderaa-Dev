@@ -20,6 +20,7 @@ class RouteNames {
   static const String invest = '/startups/:startupId/rounds/:roundId/invest';
 
   static const String myInvestments = '/my-investments';
+  static const String myStartups = '/my-startups';
   static const String profile = '/profile';
 
   static const String adminPanel = '/admin';

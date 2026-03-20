@@ -1,32 +1,44 @@
+import 'dart:async';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'app.dart';
 import 'core/config/app_config.dart';
-import 'services/firebase_service.dart';
 import 'services/functions_service.dart';
-
-// firebase_options_prod.dart must be generated using:
-// flutterfire configure --project=your-prod-project
-// import 'core/config/firebase_options_prod.dart';
+import 'core/errors/error_handler.dart';
 
 void main() async {
-  WidgetsFlutterBinding.ensureInitialized();
+  runZonedGuarded(() async {
+    WidgetsFlutterBinding.ensureInitialized();
 
-  AppConfig.init(
-    environment: AppEnvironment.prod,
-    firebaseProjectId: const String.fromEnvironment('FIREBASE_PROJECT_ID'),
-    functionsBaseUrl: const String.fromEnvironment('FUNCTIONS_BASE_URL'),
-    useEmulator: false,
-  );
+    // Global Error Handling
+    FlutterError.onError = (details) {
+      FlutterError.presentError(details);
+      ErrorHandler.log('Flutter Error (PROD)', error: details.exception, stackTrace: details.stack);
+    };
 
-  // Replace with production FirebaseOptions
-  await Firebase.initializeApp(
-    // options: DefaultFirebaseOptions.currentPlatform,
-  );
+    PlatformDispatcher.instance.onError = (error, stack) {
+      ErrorHandler.log('Platform Error (PROD)', error: error, stackTrace: stack);
+      return true;
+    };
 
-  await FirebaseService.init();
-  await FunctionsService.init();
+    AppConfig.init(
+      environment: AppEnvironment.prod,
+      firebaseProjectId: const String.fromEnvironment('FIREBASE_PROJECT_ID'),
+      functionsBaseUrl: const String.fromEnvironment('FUNCTIONS_BASE_URL'),
+      useEmulator: false,
+    );
 
-  runApp(const ProviderScope(child: VentureLinkApp()));
+    try {
+      await Firebase.initializeApp();
+      await FunctionsService.init();
+    } catch (e, stack) {
+      ErrorHandler.log('PROD initialization background services failed', error: e, stackTrace: stack);
+    }
+
+    runApp(const ProviderScope(child: VentureLinkApp()));
+  }, (error, stack) {
+    ErrorHandler.log('Uncaught Zone Error (PROD)', error: error, stackTrace: stack);
+  });
 }

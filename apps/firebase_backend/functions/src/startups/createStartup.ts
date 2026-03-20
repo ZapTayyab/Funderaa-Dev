@@ -13,32 +13,25 @@ export const createStartup = functions.https.onCall(async (data, context) => {
   // 1. Auth check
   const uid = requireAuth(context);
 
-  // 2. Role check — only entrepreneurs can create startups
-  const role = context.auth!.token.role as string | undefined;
+  // 2. Get user from Firestore — use as source of truth for role
+  const userDoc = await db.collection("users").doc(uid).get();
+  const userData = userDoc.data();
+  const userRole = userData?.role as string | undefined;
 
-  // Also check Firestore role as fallback (custom claims may not be set yet)
-  let userRole = role;
-  if (!userRole) {
-    const userDoc = await db.collection("users").doc(uid).get();
-    userRole = userDoc.data()?.role;
-  }
+  functions.logger.info(`createStartup called by ${uid} with role: ${userRole}`);
 
   if (userRole !== "entrepreneur") {
-    // Get user data from Firestore as final fallback
-    const userDoc = await db.collection("users").doc(uid).get();
-    if (userDoc.data()?.role !== "entrepreneur") {
-      forbidden("Only founders can create startups");
-    }
+    forbidden(
+      `Only founders can create startups. Your role is: ${userRole ?? "unknown"}`
+    );
   }
 
   // 3. Validate input
   const input = validate(createStartupSchema, data);
 
-  // 4. Get founder name
-  const userDoc = await db.collection("users").doc(uid).get();
-  const founderName = userDoc.data()?.displayName ?? "Unknown";
+  const founderName = userData?.displayName as string ?? "Unknown";
 
-  // 5. Check duplicate name
+  // 4. Check for duplicate startup name by same founder
   const existing = await db
     .collection("startups")
     .where("founderId", "==", uid)
@@ -53,9 +46,10 @@ export const createStartup = functions.https.onCall(async (data, context) => {
     );
   }
 
-  // 6. Create startup document
+  // 5. Create startup document
   const startupId = uuidv4();
-  const startupData = {
+
+  await db.collection("startups").doc(startupId).set({
     id: startupId,
     founderId: uid,
     founderName,
@@ -66,16 +60,13 @@ export const createStartup = functions.https.onCall(async (data, context) => {
     location: input.location ?? "",
     teamSize: input.teamSize,
     logoUrl: null,
-    status: "pending", // requires admin approval
+    status: "pending",
     rejectionReason: null,
     createdAt: FieldValue.serverTimestamp(),
     updatedAt: FieldValue.serverTimestamp(),
-  };
+  });
 
-  await db.collection("startups").doc(startupId).set(startupData);
-
-  // 7. Log action
-  functions.logger.info(`Startup created: ${startupId} by ${uid}`);
+  functions.logger.info(`Startup ${startupId} created by ${uid}`);
 
   return success({ startupId }, "Startup submitted for review");
 });

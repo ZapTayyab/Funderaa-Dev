@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../domain/round_notifier.dart';
 import '../../auth/domain/auth_notifier.dart';
-import '../../../core/constants/app_colors.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/constants/app_sizes.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../shared/enums/user_role.dart';
@@ -11,6 +11,9 @@ import '../../../shared/models/funding_round_model.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/error_view.dart';
 import '../../../shared/widgets/loading_indicator.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+import '../../../shared/widgets/shimmer_loading.dart';
+import '../../../core/theme/app_theme.dart';
 
 class RoundDetailScreen extends ConsumerWidget {
   final String startupId;
@@ -39,7 +42,30 @@ class RoundDetailScreen extends ConsumerWidget {
         final canInvest = isInvestor && r.isOpen;
 
         return Scaffold(
-          appBar: AppBar(title: Text(r.title)),
+          appBar: AppBar(
+            title: Row(
+              children: [
+                if (r.startupLogoUrl != null)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 12),
+                    child: Hero(
+                      tag: 'startup_logo_${r.startupId}',
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: CachedNetworkImage(
+                          imageUrl: r.startupLogoUrl!,
+                          width: 32,
+                          height: 32,
+                          fit: BoxFit.cover,
+                          placeholder: (context, url) => const ShimmerContainer(width: 32, height: 32),
+                        ),
+                      ),
+                    ),
+                  ),
+                Expanded(child: Text(r.title)),
+              ],
+            ),
+          ),
           body: SingleChildScrollView(
             padding: const EdgeInsets.all(AppSizes.md),
             child: Column(
@@ -71,72 +97,118 @@ class _RoundStats extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSizes.lg),
-        child: Column(
+    return Column(
+      children: [
+        GridView.count(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          crossAxisCount: 2,
+          childAspectRatio: 2.2,
+          mainAxisSpacing: 12,
+          crossAxisSpacing: 12,
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                _StatItem(
-                  label: 'Raised',
-                  value: AppFormatters.currencyCompact(round.raisedAmount),
-                  valueColor: AppColors.primary,
-                ),
-                _StatItem(
-                  label: 'Target',
-                  value: AppFormatters.currencyCompact(round.targetAmount),
-                ),
-                _StatItem(
-                  label: 'Investors',
-                  value: round.investorCount.toString(),
-                ),
-                _StatItem(
-                  label: 'Progress',
-                  value: AppFormatters.percentage(round.progressPercent),
-                ),
-              ],
+            _MetricTile(
+              label: 'Raised',
+              value: AppFormatters.currencyCompact(round.raisedAmount),
+              icon: Icons.trending_up,
+              color: AppTheme.primary,
             ),
-            const SizedBox(height: AppSizes.md),
-            LinearProgressIndicator(
-              value: round.progressPercent / 100,
-              minHeight: 10,
-              backgroundColor: AppColors.grey200,
-              valueColor:
-                  const AlwaysStoppedAnimation<Color>(AppColors.primary),
-              borderRadius: BorderRadius.circular(AppSizes.radiusFull),
+            _MetricTile(
+              label: 'Target',
+              value: AppFormatters.currencyCompact(round.targetAmount),
+              icon: Icons.flag_outlined,
+            ),
+            _MetricTile(
+              label: 'Investors',
+              value: round.investorCount.toString(),
+              icon: Icons.people_outline,
+            ),
+            _MetricTile(
+              label: 'Progress',
+              value: AppFormatters.percentage(round.progressPercent),
+              icon: Icons.pie_chart_outline,
+              color: round.progressPercent >= 100 ? AppTheme.success : AppTheme.secondary,
             ),
           ],
         ),
-      ),
+        const SizedBox(height: 20),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(999),
+          child: LinearProgressIndicator(
+            value: round.progressPercent / 100,
+            minHeight: 12,
+            backgroundColor: AppTheme.surfaceVariant,
+            valueColor: AlwaysStoppedAnimation<Color>(
+                round.progressPercent >= 100 ? AppTheme.success : AppTheme.primary),
+          ),
+        ),
+      ],
     );
   }
 }
 
-class _StatItem extends StatelessWidget {
+class _MetricTile extends StatelessWidget {
   final String label;
   final String value;
-  final Color? valueColor;
-  const _StatItem({required this.label, required this.value, this.valueColor});
+  final IconData icon;
+  final Color? color;
+
+  const _MetricTile({
+    required this.label,
+    required this.value,
+    required this.icon,
+    this.color,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Text(
-          value,
-          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.bold,
-                color: valueColor,
-              ),
-        ),
-        Text(label,
-            style: Theme.of(context)
-                .textTheme
-                .bodySmall
-                ?.copyWith(color: AppColors.grey500)),
-      ],
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppTheme.surface,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: AppTheme.softShadow,
+        border: Border.all(color: AppTheme.border.withOpacity(0.5)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: (color ?? AppTheme.textMuted).withOpacity(0.1),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(icon, size: 18, color: color ?? AppTheme.textMuted),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  label,
+                  style: const TextStyle(
+                    color: AppTheme.textMuted,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                Text(
+                  value,
+                  style: AppTheme.numeric.copyWith(
+                    color: color ?? AppTheme.textPrimary,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -150,12 +222,8 @@ class _RoundInfo extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Details',
-            style: Theme.of(context)
-                .textTheme
-                .titleMedium
-                ?.copyWith(fontWeight: FontWeight.w600)),
-        const SizedBox(height: AppSizes.sm),
+        Text('DETAILS', style: AppTheme.sectionLabel),
+        const SizedBox(height: 12),
         _InfoRow('Minimum Investment',
             AppFormatters.currency(round.minInvestment)),
         _InfoRow('Remaining',
@@ -183,7 +251,7 @@ class _InfoRow extends StatelessWidget {
               style: Theme.of(context)
                   .textTheme
                   .bodyMedium
-                  ?.copyWith(color: AppColors.grey600)),
+                  ?.copyWith(color: AppTheme.textMuted)),
           Text(value,
               style: Theme.of(context)
                   .textTheme
