@@ -10,6 +10,21 @@
 [![License](https://img.shields.io/badge/License-MIT-green)](LICENSE)
 
 ---
+## Smart Contract
+
+| | |
+|---|---|
+| **Contract** | InvestmentLedger |
+| **Network** | Ethereum Sepolia Testnet |
+| **Address** | `0x56e2FC965181060EfB9Cd48235A8a13238F3fab4` |
+| **Verified** | ✅ [View on Etherscan](https://sepolia.etherscan.io/address/0x56e2FC965181060EfB9Cd48235A8a13238F3fab4#code) |
+| **Compiler** | Solidity v0.8.31 |
+| **Optimization** | Disabled |
+
+Every investment on Funderaa is recorded immutably on the Ethereum blockchain.
+Verify any transaction independently at any time.
+
+---
 
 ## Table of Contents
 
@@ -516,5 +531,5 @@ This project is licensed under the MIT License — see the [LICENSE](LICENSE) fi
 
 <div align="center">
   <strong>Built with ❤️ as a Final Year Computer Science Project</strong><br/>
-  VentureLink — Connect. Fund. Grow.
+  Funderaa — Connect. Fund. Grow.
 </div>
