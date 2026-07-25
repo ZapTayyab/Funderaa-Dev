@@ -22,7 +22,13 @@ class RouteNames {
   static const String myInvestments = '/my-investments';
   static const String myStartups = '/my-startups';
   static const String profile = '/profile';
+  static const String verification = '/profile/verification';
+  static const String notifications = '/notifications';
 
-  static const String adminPanel = '/admin';
+  static const String adminPanel = '/admin/pending';
   static const String adminStartupDetail = '/admin/startups/:startupId';
+  static const String adminPaymentReview = '/admin/payments';
+  static const String adminPaymentDetail = '/admin/payments/:submissionId';
+  static const String adminPaymentSettings = '/admin/payment-settings';
+  static const String adminVerifications = '/admin/verifications';
 }

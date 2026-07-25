@@ -5,10 +5,10 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/constants/app_sizes.dart';
 import '../../../core/constants/app_strings.dart';
 import '../../../core/extensions/context_extensions.dart';
-import '../../../core/theme/text_styles.dart';
 import '../../../core/utils/validators.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_text_field.dart';
+import 'dart:ui';
 
 class ForgotPasswordScreen extends ConsumerStatefulWidget {
   const ForgotPasswordScreen({super.key});
@@ -52,16 +52,88 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text(AppStrings.resetPassword)),
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(AppSizes.lg),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: AppSizes.maxFormWidth),
-              child: _emailSent ? _buildSuccess() : _buildForm(),
+      body: GestureDetector(
+        onTap: () => FocusScope.of(context).unfocus(),
+        behavior: HitTestBehavior.opaque,
+        child: Container(
+          decoration: const BoxDecoration(gradient: AppTheme.splashGradient),
+          child: SafeArea(
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(AppSizes.lg),
+                child: ConstrainedBox(
+                  constraints:
+                      const BoxConstraints(maxWidth: AppSizes.maxFormWidth),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SizedBox(height: AppSizes.sm),
+                      GestureDetector(
+                        onTap: () => Navigator.of(context).pop(),
+                        child: Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withOpacity(0.1),
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: Colors.white.withOpacity(0.2),
+                            ),
+                          ),
+                          child: const Icon(
+                            Icons.arrow_back,
+                            color: Colors.white,
+                            size: 20,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: AppSizes.lg),
+                      const Text(
+                        AppStrings.resetPassword,
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 28,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.4,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'We will send a secure reset link to your email.',
+                        style: TextStyle(
+                          color: Colors.white.withOpacity(0.6),
+                          fontSize: 13,
+                        ),
+                      ),
+                      const SizedBox(height: AppSizes.lg),
+                      _buildGlassCard(
+                          _emailSent ? _buildSuccess() : _buildForm()),
+                    ],
+                  ),
+                ),
+              ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildGlassCard(Widget child) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(AppSizes.radiusXl),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+        child: Container(
+          padding: const EdgeInsets.all(AppSizes.xl),
+          decoration: BoxDecoration(
+            color: Colors.white.withOpacity(0.1),
+            borderRadius: BorderRadius.circular(AppSizes.radiusXl),
+            border: Border.all(
+              color: Colors.white.withOpacity(0.18),
+              width: 1.5,
+            ),
+          ),
+          child: child,
         ),
       ),
     );
@@ -73,13 +145,23 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Reset Password', style: AppTextStyles.heading2),
-          const SizedBox(height: AppSizes.xs),
+          const Text(
+            'Reset Password',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 20,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: AppSizes.sm),
           Text(
             "Enter your email and we'll send you a reset link.",
-            style: AppTextStyles.body,
+            style: TextStyle(
+              color: Colors.white.withOpacity(0.6),
+              fontSize: 13,
+            ),
           ),
-          const SizedBox(height: AppSizes.xl),
+          const SizedBox(height: AppSizes.lg),
           AppTextField(
             label: AppStrings.email,
             controller: _emailController,
@@ -87,7 +169,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
             validator: Validators.email,
             prefixIcon: const Icon(Icons.email_outlined),
           ),
-          const SizedBox(height: AppSizes.xl),
+          const SizedBox(height: AppSizes.lg),
           AppButton(
             label: AppStrings.sendResetEmail,
             onPressed: _sendReset,
@@ -102,16 +184,27 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const Icon(Icons.mark_email_read_outlined, size: 64, color: AppTheme.success),
+        const Icon(Icons.mark_email_read_outlined,
+            size: 60, color: AppTheme.success),
         const SizedBox(height: AppSizes.lg),
-        Text('Email Sent!', style: AppTextStyles.heading3),
+        const Text(
+          'Email Sent!',
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: 20,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
         const SizedBox(height: AppSizes.sm),
         Text(
           'Check your inbox for a password reset link.',
-          style: AppTextStyles.body,
+          style: TextStyle(
+            color: Colors.white.withOpacity(0.6),
+            fontSize: 13,
+          ),
           textAlign: TextAlign.center,
         ),
-        const SizedBox(height: AppSizes.xl),
+        const SizedBox(height: AppSizes.lg),
         AppButton(
           label: 'Back to Login',
           onPressed: () => Navigator.of(context).pop(),

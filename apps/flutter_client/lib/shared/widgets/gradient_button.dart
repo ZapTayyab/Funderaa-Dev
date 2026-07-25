@@ -28,6 +28,8 @@ class _GradientButtonState extends State<GradientButton>
     with SingleTickerProviderStateMixin {
   late AnimationController _pressController;
   late Animation<double> _scaleAnim;
+  bool _tapLocked = false;
+  static const Duration _tapLockDuration = Duration(milliseconds: 450);
 
   @override
   void initState() {
@@ -58,16 +60,20 @@ class _GradientButtonState extends State<GradientButton>
         child: child,
       ),
       child: GestureDetector(
-        onTapDown: isDisabled
+        onTapDown: isDisabled ? null : (_) => _pressController.forward(),
+        onTapUp: isDisabled ? null : (_) => _pressController.reverse(),
+        onTapCancel: isDisabled ? null : () => _pressController.reverse(),
+        onTap: isDisabled
             ? null
-            : (_) => _pressController.forward(),
-        onTapUp: isDisabled
-            ? null
-            : (_) => _pressController.reverse(),
-        onTapCancel: isDisabled
-            ? null
-            : () => _pressController.reverse(),
-        onTap: isDisabled ? null : widget.onPressed,
+            : () {
+                if (_tapLocked) return;
+                _tapLocked = true;
+                widget.onPressed?.call();
+                Future.delayed(_tapLockDuration, () {
+                  if (!mounted) return;
+                  _tapLocked = false;
+                });
+              },
         child: AnimatedContainer(
           duration: AppSizes.transition,
           width: double.infinity,
@@ -103,8 +109,7 @@ class _GradientButtonState extends State<GradientButton>
                     children: [
                       if (widget.icon != null) ...[
                         Icon(widget.icon,
-                            color: Colors.white,
-                            size: AppSizes.iconMd),
+                            color: Colors.white, size: AppSizes.iconMd),
                         const SizedBox(width: 8),
                       ],
                       Text(

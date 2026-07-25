@@ -1,6 +1,5 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
-import '../../core/theme/app_theme.dart';
 import '../../core/constants/app_sizes.dart';
 
 class GlassCard extends StatelessWidget {

@@ -1,23 +1,19 @@
 import 'package:http/http.dart' as http;
 import 'package:web3dart/web3dart.dart';
+
 import '../core/errors/error_handler.dart';
 
 /// VentureLink Blockchain Service
-/// Uses Ethereum Sepolia testnet for student demo purposes.
-/// Records investment transactions immutably on-chain.
+/// Uses Ethereum Sepolia testnet for audit-trail writes.
 class BlockchainService {
   BlockchainService._();
 
-  // Sepolia testnet RPC - free to use
-  static const String _rpcUrl =
-      'https://ethereum-sepolia-rpc.publicnode.com';
-
-  // Your deployed contract address (deploy once using Remix IDE)
-  // See CONTRACT_ABI and SOLIDITY below
+  static const String _rpcUrl = 'https://ethereum-sepolia-rpc.publicnode.com';
   static const String _contractAddress =
-      '0x56e2FC965181060EfB9Cd48235A8a13238F3fab4'; // REPLACE after deploy
+      '0xD7ACd2a9FD159E69Bb102A1ca21C9a3e3A5F771B';
+  static const String _profitVaultAddress =
+      '0xf8e81D47203A594245E36C48e151709F0C19fBe8';
 
-  // Contract ABI - matches InvestmentLedger.sol
   static const String _contractAbi = '''
 [
   {
@@ -62,38 +58,120 @@ class BlockchainService {
 ]
 ''';
 
+  static const String _profitVaultAbi = '''
+[
+  {
+    "inputs": [
+      {"internalType": "string", "name": "roundId", "type": "string"},
+      {"internalType": "string", "name": "investorId", "type": "string"},
+      {"internalType": "uint256", "name": "investmentAmountUsd", "type": "uint256"},
+      {"internalType": "uint256", "name": "totalRoundAmountUsd", "type": "uint256"}
+    ],
+    "name": "recordOwnershipStake",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {"internalType": "string", "name": "distributionId", "type": "string"},
+      {"internalType": "string", "name": "roundId", "type": "string"},
+      {"internalType": "string", "name": "startupId", "type": "string"},
+      {"internalType": "string", "name": "investorId", "type": "string"},
+      {"internalType": "uint256", "name": "investmentAmountUsd", "type": "uint256"},
+      {"internalType": "uint256", "name": "totalRoundValueUsd", "type": "uint256"},
+      {"internalType": "uint256", "name": "ownershipPercent", "type": "uint256"},
+      {"internalType": "uint256", "name": "profitAmountUsd", "type": "uint256"},
+      {"internalType": "string", "name": "payoutMethod", "type": "string"},
+      {"internalType": "string", "name": "payoutReference", "type": "string"}
+    ],
+    "name": "recordProfitDistribution",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [{"internalType": "string", "name": "distributionId", "type": "string"}],
+    "name": "getDistribution",
+    "outputs": [
+      {"internalType": "string", "name": "roundId", "type": "string"},
+      {"internalType": "string", "name": "investorId", "type": "string"},
+      {"internalType": "uint256", "name": "investmentAmountUsd", "type": "uint256"},
+      {"internalType": "uint256", "name": "totalRoundValueUsd", "type": "uint256"},
+      {"internalType": "uint256", "name": "ownershipPercent", "type": "uint256"},
+      {"internalType": "uint256", "name": "profitAmountUsd", "type": "uint256"},
+      {"internalType": "string", "name": "payoutMethod", "type": "string"},
+      {"internalType": "string", "name": "payoutReference", "type": "string"},
+      {"internalType": "uint256", "name": "distributedAt", "type": "uint256"},
+      {"internalType": "bool", "name": "exists", "type": "bool"}
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {"indexed": true, "internalType": "string", "name": "distributionId", "type": "string"},
+      {"indexed": false, "internalType": "string", "name": "roundId", "type": "string"},
+      {"indexed": false, "internalType": "string", "name": "investorId", "type": "string"},
+      {"indexed": false, "internalType": "uint256", "name": "profitAmountUsd", "type": "uint256"},
+      {"indexed": false, "internalType": "string", "name": "payoutReference", "type": "string"},
+      {"indexed": false, "internalType": "uint256", "name": "timestamp", "type": "uint256"}
+    ],
+    "name": "ProfitDistributionRecorded",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {"indexed": true, "internalType": "string", "name": "roundId", "type": "string"},
+      {"indexed": true, "internalType": "string", "name": "investorId", "type": "string"},
+      {"indexed": false, "internalType": "uint256", "name": "investmentAmountUsd", "type": "uint256"},
+      {"indexed": false, "internalType": "uint256", "name": "ownershipPercent", "type": "uint256"}
+    ],
+    "name": "OwnershipStakeRecorded",
+    "type": "event"
+  }
+]
+''';
+
   static Web3Client? _client;
   static DeployedContract? _contract;
+  static DeployedContract? _profitVaultContract;
   static EthPrivateKey? _credentials;
 
-  /// Initialize with the platform wallet private key
-  /// In production: use Firebase Secret Manager, NOT hardcoded
-  /// For student demo: generate a fresh Sepolia wallet and fund with faucet
   static Future<void> init({required String privateKey}) async {
-    try {
-      _client = Web3Client(_rpcUrl, http.Client());
-      _credentials = EthPrivateKey.fromHex(privateKey);
+    _client = Web3Client(_rpcUrl, http.Client());
+    _credentials = EthPrivateKey.fromHex(privateKey);
 
-      if (_contractAddress == '0x0000000000000000000000000000000000000000') {
-        ErrorHandler.logWarning(
-            'BlockchainService: Contract not deployed yet. Using mock mode.');
-        return;
-      }
+    final investmentAbi =
+        ContractAbi.fromJson(_contractAbi, 'InvestmentLedger');
+    _contract = DeployedContract(
+      investmentAbi,
+      EthereumAddress.fromHex(_contractAddress),
+    );
 
-      final abi = ContractAbi.fromJson(_contractAbi, 'InvestmentLedger');
-      _contract = DeployedContract(
-        abi,
-        EthereumAddress.fromHex(_contractAddress),
-      );
+    final profitAbi = ContractAbi.fromJson(_profitVaultAbi, 'ProfitVault');
+    _profitVaultContract = DeployedContract(
+      profitAbi,
+      EthereumAddress.fromHex(_profitVaultAddress),
+    );
 
-      ErrorHandler.log('BlockchainService initialized on Sepolia testnet');
-    } catch (e, stack) {
-      ErrorHandler.log('BlockchainService init failed', error: e, stackTrace: stack);
-    }
+    ErrorHandler.log('BlockchainService initialized on Sepolia testnet');
   }
 
-  /// Record an investment on the blockchain
-  /// Returns the transaction hash, or a mock hash if not deployed
+  static Future<void> _ensureClient() async {
+    _client ??= Web3Client(_rpcUrl, http.Client());
+    _contract ??= DeployedContract(
+      ContractAbi.fromJson(_contractAbi, 'InvestmentLedger'),
+      EthereumAddress.fromHex(_contractAddress),
+    );
+    _profitVaultContract ??= DeployedContract(
+      ContractAbi.fromJson(_profitVaultAbi, 'ProfitVault'),
+      EthereumAddress.fromHex(_profitVaultAddress),
+    );
+  }
+
   static Future<BlockchainReceipt> recordInvestment({
     required String investmentId,
     required String investorId,
@@ -101,7 +179,6 @@ class BlockchainService {
     required String roundId,
     required double amountUsd,
   }) async {
-    // Mock mode for when contract is not deployed yet
     if (_client == null ||
         _contract == null ||
         _contractAddress == '0x0000000000000000000000000000000000000000') {
@@ -111,7 +188,6 @@ class BlockchainService {
     try {
       final function = _contract!.function('recordInvestment');
       final amountInCents = BigInt.from((amountUsd * 100).round());
-
       final txHash = await _client!.sendTransaction(
         _credentials!,
         Transaction.callContract(
@@ -125,12 +201,11 @@ class BlockchainService {
             amountInCents,
           ],
         ),
-        chainId: 11155111, // Sepolia chain ID
+        chainId: 11155111,
         fetchChainIdFromNetworkId: false,
       );
 
       ErrorHandler.log('Investment recorded on blockchain: $txHash');
-
       return BlockchainReceipt(
         txHash: txHash,
         investmentId: investmentId,
@@ -147,7 +222,6 @@ class BlockchainService {
     }
   }
 
-  /// Verify an investment exists on chain
   static Future<bool> verifyInvestment(String investmentId) async {
     if (_client == null || _contract == null) return false;
     try {
@@ -157,15 +231,93 @@ class BlockchainService {
         function: function,
         params: [investmentId],
       );
-      return result[5] as bool; // exists field
-    } catch (e) {
+      return result[5] as bool;
+    } catch (_) {
       return false;
     }
   }
 
-  static BlockchainReceipt _mockReceipt(
-      String investmentId, double amountUsd) {
-    // Generate deterministic mock hash for demo
+  static Future<void> recordOwnershipStake({
+    required String roundId,
+    required String investorId,
+    required int investmentAmountCents,
+    required int totalRoundAmountCents,
+  }) async {
+    await _ensureClient();
+    if (_credentials == null) {
+      throw Exception('Admin credentials not initialized');
+    }
+
+    final function = _profitVaultContract!.function('recordOwnershipStake');
+    await _client!.sendTransaction(
+      _credentials!,
+      Transaction.callContract(
+        contract: _profitVaultContract!,
+        function: function,
+        parameters: [
+          roundId,
+          investorId,
+          BigInt.from(investmentAmountCents),
+          BigInt.from(totalRoundAmountCents),
+        ],
+      ),
+      chainId: 11155111,
+      fetchChainIdFromNetworkId: false,
+    );
+  }
+
+  static Future<BlockchainReceipt> recordProfitDistribution({
+    required String distributionId,
+    required String roundId,
+    required String startupId,
+    required String investorId,
+    required int investmentAmountCents,
+    required int totalRoundValueCents,
+    required int ownershipBasisPoints,
+    required int profitAmountCents,
+    required String payoutMethod,
+    required String payoutReference,
+  }) async {
+    await _ensureClient();
+    if (_credentials == null) {
+      throw Exception('Admin credentials not initialized');
+    }
+
+    final function = _profitVaultContract!.function('recordProfitDistribution');
+    final txHash = await _client!.sendTransaction(
+      _credentials!,
+      Transaction.callContract(
+        contract: _profitVaultContract!,
+        function: function,
+        parameters: [
+          distributionId,
+          roundId,
+          startupId,
+          investorId,
+          BigInt.from(investmentAmountCents),
+          BigInt.from(totalRoundValueCents),
+          BigInt.from(ownershipBasisPoints),
+          BigInt.from(profitAmountCents),
+          payoutMethod,
+          payoutReference,
+        ],
+      ),
+      chainId: 11155111,
+      fetchChainIdFromNetworkId: false,
+    );
+
+    return BlockchainReceipt(
+      txHash: txHash,
+      investmentId: distributionId,
+      amountUsd: profitAmountCents / 100.0,
+      timestamp: DateTime.now(),
+      network: 'Sepolia Testnet',
+      explorerUrl: 'https://sepolia.etherscan.io/tx/$txHash',
+      isMock: false,
+    );
+  }
+
+  static BlockchainReceipt _mockReceipt(String investmentId, double amountUsd) {
     final mockHash =
         '0x${investmentId.hashCode.abs().toRadixString(16).padLeft(64, '0')}';
     return BlockchainReceipt(
@@ -183,6 +335,7 @@ class BlockchainService {
     await _client?.dispose();
     _client = null;
     _contract = null;
+    _profitVaultContract = null;
   }
 }
 
@@ -204,6 +357,20 @@ class BlockchainReceipt {
     required this.explorerUrl,
     required this.isMock,
   });
+
+  factory BlockchainReceipt.mock(String investmentId) {
+    final mockHash =
+        '0x${investmentId.hashCode.abs().toRadixString(16).padLeft(64, '0')}';
+    return BlockchainReceipt(
+      txHash: mockHash,
+      investmentId: investmentId,
+      amountUsd: 0.0,
+      timestamp: DateTime.now(),
+      network: 'Demo (Deploy contract for real chain)',
+      explorerUrl: 'https://sepolia.etherscan.io',
+      isMock: true,
+    );
+  }
 
   String get shortHash =>
       '${txHash.substring(0, 10)}...${txHash.substring(txHash.length - 6)}';

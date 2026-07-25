@@ -30,9 +30,14 @@ class AppTheme {
   // ── Shadows ───────────────────────────────────────────────
   static List<BoxShadow> get premiumShadow => [
         BoxShadow(
-          color: Colors.black.withOpacity(0.04),
-          blurRadius: 24,
-          offset: const Offset(0, 8),
+          color: const Color(0xFF6366F1).withOpacity(0.06),
+          blurRadius: 30,
+          offset: const Offset(0, 10),
+        ),
+        BoxShadow(
+          color: const Color(0xFF1E293B).withOpacity(0.02),
+          blurRadius: 4,
+          offset: const Offset(0, 2),
         ),
       ];
 
@@ -139,12 +144,10 @@ class AppTheme {
         primary: primary,
         secondary: secondary,
         surface: surface,
-        background: background,
         error: error,
         onPrimary: Colors.white,
         onSecondary: Colors.white,
         onSurface: textPrimary,
-        onBackground: textPrimary,
         outline: border,
       ),
       textTheme: GoogleFonts.interTextTheme(base.textTheme).copyWith(

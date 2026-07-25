@@ -1,535 +1,322 @@
 # Funderaa
 
-> **Blockchain-Powered Startup Fundraising Platform**  
-> Connect founders with investors. Every investment recorded immutably on Ethereum.
+> **The Ultimate Blockchain-Powered Startup Fundraising Ecosystem**  
+> Bridging the gap between visionary founders and sophisticated investors through immutable transparency and premium user experience.
 
-[![Flutter](https://img.shields.io/badge/Flutter-3.19-blue?logo=flutter)](https://flutter.dev)
-[![Firebase](https://img.shields.io/badge/Firebase-Backend-orange?logo=firebase)](https://firebase.google.com)
-[![Ethereum](https://img.shields.io/badge/Blockchain-Sepolia-purple?logo=ethereum)](https://sepolia.etherscan.io)
-[![TypeScript](https://img.shields.io/badge/Functions-TypeScript-blue?logo=typescript)](https://www.typescriptlang.org)
+[![Flutter](https://img.shields.io/badge/Flutter-3.19-blue?logo=flutter&logoColor=white)](https://flutter.dev)
+[![Firebase](https://img.shields.io/badge/Firebase-Backend-orange?logo=firebase&logoColor=white)](https://firebase.google.com)
+[![Ethereum](https://img.shields.io/badge/Blockchain-Sepolia-purple?logo=ethereum&logoColor=white)](https://sepolia.etherscan.io)
+[![TypeScript](https://img.shields.io/badge/Functions-TypeScript-blue?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
 [![License](https://img.shields.io/badge/License-MIT-green)](LICENSE)
 
 ---
-## Smart Contract
 
-| | |
-|---|---|
-| **Contract** | InvestmentLedger |
-| **Network** | Ethereum Sepolia Testnet |
-| **Address** | `0x56e2FC965181060EfB9Cd48235A8a13238F3fab4` |
-| **Verified** | ✅ [View on Etherscan](https://sepolia.etherscan.io/address/0x56e2FC965181060EfB9Cd48235A8a13238F3fab4#code) |
-| **Compiler** | Solidity v0.8.31 |
-| **Optimization** | Disabled |
-
-Every investment on Funderaa is recorded immutably on the Ethereum blockchain.
-Verify any transaction independently at any time.
-
----
-
-## Table of Contents
-
+## 📖 Table of Contents
 - [Overview](#overview)
-- [Features](#features)
 - [Tech Stack](#tech-stack)
+- [Key Features](#key-features)
+- [System Architecture](#system-architecture)
+- [Detailed Getting Started](#detailed-getting-started)
+- [Firebase Configuration](#firebase-configuration)
+- [Blockchain Integration](#blockchain-integration)
+- [Demo Walkthrough (A to Z)](#demo-walkthrough-a-to-z)
+- [Role-Based Access Control](#role-based-access-control)
 - [Project Structure](#project-structure)
-- [Screenshots](#screenshots)
-- [Getting Started](#getting-started)
-- [Firebase Setup](#firebase-setup)
-- [Blockchain Setup](#blockchain-setup)
-- [Running the App](#running-the-app)
-- [Demo Accounts](#demo-accounts)
-- [Deployment](#deployment)
-- [API Reference](#api-reference)
-- [Security](#security)
-- [Contributing](#contributing)
+- [Production Deployment](#production-deployment)
+- [Troubleshooting](#troubleshooting)
+- [Blockchain Workflow](#blockchain-workflow)
+- [Support & Notifications](#support--notifications)
 
 ---
 
-## Overview
+## 💎 Overview
 
-**VentureLink** is a full-stack mobile and web application that bridges the gap between startup founders and investors. Built as a student final year project, it demonstrates a production-grade architecture using Flutter, Firebase, and Ethereum blockchain integration.
+**VentureLink (Funderaa)** is an enterprise-grade fundraising platform that allows startups (Founders) to list their ventures and investors to fund them. What sets it apart is the **dual-ledger system**: all critical investment data is stored in **Firebase** for high-speed access and mirrored on the **Ethereum Blockchain** for immutable, public verification.
 
-### What makes it unique?
-- Every confirmed investment is recorded **immutably on the Ethereum blockchain**
-- Investors receive a **cryptographic receipt** with a transaction hash
-- No single party can alter investment records — they exist permanently on-chain
-- Full role-based access for Founders, Investors, and Admins
-
----
-
-## Features
-
-### Authentication
-- Email/password register and login
-- Forgot password via email reset link
-- Role selection during registration (Founder / Investor)
-- Auto user document creation on signup
-- Protected routes based on auth state
-
-### Startup Management
-- Founders create and manage startup profiles
-- Admin approval workflow (Pending → Approved / Rejected)
-- Public startup listing with search
-- Audit logs for all moderation actions
-
-### Funding Rounds
-- Founders create rounds for approved startups
-- Target amount, minimum investment, deadline configuration
-- Real-time progress tracking
-- Auto-close when target is reached
-
-### Investment Flow
-- Investors browse open funding rounds
-- Invest with amount validation against minimum and remaining
-- Atomic Firestore transaction (prevents race conditions / double-spending)
-- Investment recorded on Ethereum blockchain
-- Blockchain receipt with transaction hash shown after success
-
-### Blockchain Integration
-- Smart contract `InvestmentLedger.sol` deployed on **Ethereum Sepolia testnet**
-- Records every confirmed investment immutably on-chain
-- `recordInvestment()` — called server-side after Firestore confirms
-- `getInvestment()` — verify any investment by ID
-- `getPlatformStats()` — aggregate stats on-chain
-- Mock mode available for development without real ETH
-
-### Admin Panel
-- View all pending startups
-- Approve or reject with optional moderation note
-- Platform metrics (users, startups, investments, total raised)
-- Immutable audit log for all moderation actions
-
-### Dashboards
-| Role | Dashboard Features |
-|---|---|
-| **Investor** | Open rounds, featured startups, quick actions, my investments |
-| **Founder** | My startups with status, stats overview, create startup |
-| **Admin** | Platform metrics, pending approvals, all startups list |
+### 🌟 Design Philosophy
+Built with **FinTech-first aesthetics**, the application features:
+- **Glassmorphism UI:** Modern, translucent elements for a premium feel.
+- **Dynamic Dashboards:** Real-time metrics and charts.
+- **Micro-animations:** Smooth transitions and feedback loops.
+- **Dark/Light Harmony:** A sophisticated color palette designed for high-end financial tools.
+- **Premium Onboarding:** Apple-inspired, minimalist animated entrance sequence for first-time users.
 
 ---
 
-## Tech Stack
+## 🛠 Tech Stack
 
 | Layer | Technology |
 |---|---|
-| **Frontend** | Flutter 3.19 (Android + iOS + Web) |
+| **Frontend** | Flutter 3.19 (Dart) |
 | **State Management** | Riverpod 2.x |
-| **Routing** | go_router |
-| **Backend** | Firebase (Auth + Firestore + Functions + Storage + Hosting) |
-| **Cloud Functions** | TypeScript (Node 20) |
-| **Validation** | Zod |
-| **Blockchain** | Ethereum Sepolia + Solidity 0.8.19 + web3dart |
-| **CI/CD** | GitHub Actions |
-| **Version Control** | GitHub |
+| **Backend** | Firebase (Firestore, Auth, Functions, Storage) |
+| **Blockchain** | Ethereum (Sepolia Testnet), Solidity 0.8.x, Web3Dart |
+| **Cloud Logic** | Node.js (TypeScript) |
+| **Database** | NoSQL (Firestore) with Composite Indexing |
+| **AI & Inference** | Groq API (FundLi Chatbot) |
 
 ---
 
-## Project Structure
-
-```
-venturelink/
-├── apps/
-│   ├── flutter_client/                 # Flutter app (Android + iOS + Web)
-│   │   ├── lib/
-│   │   │   ├── core/                   # Config, constants, routing, theme, utils
-│   │   │   ├── features/               # Feature-first architecture
-│   │   │   │   ├── auth/               # Login, register, forgot password
-│   │   │   │   ├── dashboard/          # Role-based dashboards
-│   │   │   │   ├── startups/           # Startup CRUD + listing
-│   │   │   │   ├── funding_rounds/     # Round creation and detail
-│   │   │   │   ├── investments/        # Invest flow + my investments
-│   │   │   │   ├── profile/            # User profile management
-│   │   │   │   └── admin/              # Admin moderation panel
-│   │   │   ├── services/               # Firebase, Functions, Blockchain, Storage
-│   │   │   └── shared/                 # Models, enums, reusable widgets
-│   │   └── android/ ios/ web/          # Platform-specific files
-│   │
-│   └── firebase_backend/               # Firebase project configuration
-│       ├── functions/                  # Cloud Functions (TypeScript)
-│       │   └── src/
-│       │       ├── startups/           # createStartup, updateStartup, moderateStartup
-│       │       ├── rounds/             # createFundingRound
-│       │       ├── investments/        # makeInvestment
-│       │       ├── admin/              # getPlatformMetrics
-│       │       ├── auth/               # onUserCreated trigger
-│       │       └── utils/              # helpers, validation, healthCheck
-│       ├── firestore.rules             # Security rules
-│       └── firestore.indexes.json      # Composite indexes
-│
-├── smart_contract/
-│   └── InvestmentLedger.sol            # Ethereum smart contract
-│
-├── docs/
-│   └── production_checklist.md         # Production deployment guide
-│
-├── .github/
-│   └── workflows/                      # GitHub Actions CI/CD
-│       ├── flutter_ci.yml              # Flutter analyze + test + build
-│       ├── functions_ci.yml            # Functions lint + build
-│       ├── deploy_prod.yml             # Manual production deploy
-│       └── preview_deploy.yml          # PR preview deployments
-│
-└── README.md
-```
+### 🛡️ Security & Identity
+- **Enhanced Verification:** Dual-sided (Front/Back) ID verification for high-security profile validation.
+- **Clear Guidelines:** Integrated instructions ensuring high-quality image submissions for faster review.
+- **Spam Prevention:** Intelligent 3-try limit with a mandatory 24-hour cooldown period to maintain platform integrity.
+- **Admin Moderation:** Dedicated review portal for administrators to verify identity documents manually.
 
 ---
 
-## Getting Started
+## 🚀 Key Features
+
+### 🏢 For Founders (Entrepreneurs)
+- **Startup Portfolio:** Create and manage multiple startup profiles.
+- **Funding Rounds:** Launch Seed, Series A, or custom rounds with target goals and equity offers.
+- **Investor Tracking:** Real-time visibility into who is investing and how much.
+- **Profit Vault:** Distribute profits back to investors directly through the blockchain.
+
+### 💰 For Investors
+- **Marketplace Explorer:** Discover vetted startups with high-fidelity "Venture Cards."
+- **Immutable Receipts:** Every investment generates a blockchain transaction hash for auditability.
+- **Portfolio Analytics:** Track your total investments and earnings across different startups.
+- **Flexible Payments:** Support for Stripe, PayFast, and Manual Escrow (Bank Transfer/EasyPaisa).
+
+### ⚖️ For Administrators
+- **Moderation Panel:** Approve, Reject, or Request Changes for new startups.
+- **Identity Review:** Secure interface to inspect user-submitted verification documents (Front/Back ID + Selfie).
+- **Payment Clearing:** Verify manual payment proofs before triggering the blockchain ledger.
+- **Platform Analytics:** Monitor total funds raised, active rounds, and user growth.
+- **Global Broadcast:** Send real-time announcements to all platform users.
+
+### 🤖 FundLi AI Assistant
+- **Smart Guidance:** Integrated Groq-powered AI chatbot.
+- **Contextual Help:** Get answers about platform features, fundraising strategies, and blockchain integration instantly.
+- **Seamless Integration:** Dedicated floating chat interface with conversation history and branded avatar.
+
+---
+
+## 🏗 System Architecture
+
+VentureLink follows a **Modular Feature-First Architecture**:
+
+1.  **UI Layer:** Flutter widgets organized by feature (Auth, Dashboard, Startups).
+2.  **Domain Layer:** Notifiers and Models that handle business logic.
+3.  **Infrastructure Layer:** Repositories and Services (Firebase, Blockchain) that handle data persistence.
+4.  **Cloud Functions:** Secure execution of sensitive tasks (e.g., verifying payments, updating platform stats).
+5.  **Smart Contracts:** The source of truth for all investment records.
+
+---
+
+## 🚦 Detailed Getting Started
 
 ### Prerequisites
+- **Flutter SDK:** 3.19.0 or higher
+- **Dart SDK:** 3.0.0 or higher
+- **Node.js:** 20.x or higher
+- **Firebase CLI:** `npm install -g firebase-tools`
+- **FlutterFire CLI:** `dart pub global activate flutterfire_cli`
 
-| Tool | Version | Install |
-|---|---|---|
-| Flutter | 3.19+ | [flutter.dev](https://flutter.dev/docs/get-started/install) |
-| Dart | 3.0+ | Included with Flutter |
-| Node.js | 20+ | [nodejs.org](https://nodejs.org) |
-| Firebase CLI | Latest | `npm install -g firebase-tools` |
-| FlutterFire CLI | Latest | `dart pub global activate flutterfire_cli` |
-| Git | Any | [git-scm.com](https://git-scm.com) |
-
-### Clone the Repository
-
-```bash
-git clone https://github.com/14209-jpg/venturelink.git
-cd venturelink
-```
+### Installation Steps
+1.  **Clone the Repo:**
+    ```bash
+    git clone https://github.com/14209-jpg/venturelink.git
+    cd venturelink
+    ```
+2.  **Install Client Dependencies:**
+    ```bash
+    cd apps/flutter_client
+    flutter pub get
+    ```
+3.  **Install Backend Dependencies:**
+    ```bash
+    cd ../../apps/firebase_backend/functions
+    npm install
+    ```
 
 ---
 
-## Firebase Setup
+## 🔥 Firebase Configuration
 
-### Step 1 — Create Firebase Project
+### 1. Create Project
+Go to the [Firebase Console](https://console.firebase.google.com/) and create a project named `venturelink-dev`.
 
-1. Go to [Firebase Console](https://console.firebase.google.com)
-2. Click **Add Project** → name it `venturelink-dev`
-3. Enable the following services:
-   - **Authentication** → Email/Password ✅
-   - **Firestore Database** → Start in test mode
-   - **Storage** → Default bucket
-   - **Functions** → Requires Blaze (pay-as-you-go) plan
+### 2. Enable Services
+- **Authentication:** Enable Email/Password.
+- **Firestore:** Create a database in "Test Mode".
+- **Storage:** Enable the default storage bucket.
+- **Functions:** Upgrade to the "Blaze" plan (required for external API calls).
 
-### Step 2 — Configure Flutter App
-
-```bash
-cd apps/flutter_client
-
-flutterfire configure \
-  --project=venturelink-dev \
-  --out=lib/core/config/firebase_options_dev.dart \
-  --platforms=android,web \
-  --android-package-name=com.company.venturelink
-```
-
-> ⚠️ Never commit `firebase_options_dev.dart` — it contains API keys. It is already in `.gitignore`.
-
-### Step 3 — Deploy Firestore Rules and Indexes
-
+### 3. Deploy Infrastructure
 ```bash
 cd apps/firebase_backend
-firebase deploy --only firestore --project venturelink-dev
+# Deploy Rules and Indexes
+firebase deploy --only firestore,storage
+# Deploy Cloud Functions
+firebase deploy --only functions
 ```
 
-### Step 4 — Deploy Cloud Functions
+---
 
+## 🔗 Blockchain Integration
+
+VentureLink is pre-configured to work with the **Sepolia Testnet**.
+
+### Deployed Contracts
+- **InvestmentLedger:** `0xD7ACd2a9FD159E69Bb102A1ca21C9a3e3A5F771B`
+- **ProfitVault:** `0xf8e81D47203A594245E36C48e151709F0C19fBe8`
+
+### Custom Wallet Setup
+To use your own wallet for transaction signing, pass it as a build argument:
 ```bash
-cd apps/firebase_backend/functions
-npm install
-npm run build
-cd ..
-firebase deploy --only functions --project venturelink-dev
+flutter run --dart-define=BLOCKCHAIN_PRIVATE_KEY=0xYOUR_HEX_KEY
 ```
 
 ---
 
-## Blockchain Setup
+## 🎭 Demo Walkthrough (A to Z Guide)
 
-### Deploy the Smart Contract (Free — Testnet Only)
+To experience the full power of VentureLink, follow this end-to-end demo sequence:
 
-1. Open [Remix IDE](https://remix.ethereum.org)
-2. Create new file → `InvestmentLedger.sol`
-3. Paste the contract from `smart_contract/InvestmentLedger.sol`
-4. Compile with Solidity **0.8.19**
-5. Install [MetaMask](https://metamask.io) → Switch to **Sepolia testnet**
-6. Get free Sepolia ETH from [Google Cloud Faucet](https://cloud.google.com/application/web3/faucet/ethereum/sepolia)
-7. In Remix → Deploy tab → Environment: **Injected Provider (MetaMask)** → Deploy
-8. Copy the deployed contract address
+### Phase 1: Security First (Profile Verification)
+1.  **Start Verification:** Go to Profile ➔ Verify Identity.
+2.  **Upload Documents:** Select "National ID Card" ➔ Upload **Front** and **Back** images (following the guidelines for clarity).
+3.  **Take Selfie:** Capture a live selfie to match with the ID.
+4.  **Admin Review:** Admin reviews the submission (Selfie + Front ID + Back ID) ➔ Click **Approve**.
+5.  **Status Update:** Your profile is now "Verified," unlocking investment limits.
 
-### Connect to Flutter App
+### Phase 2: The Founder's Vision
+1.  **Sign Up** as an "Entrepreneur".
+2.  **Create a Startup:** Fill in the premium registration form with business details, mission, and team size.
+3.  **Submit for Review:** Your startup is now "Pending" and hidden from investors.
 
-Open `lib/services/blockchain_service.dart` and replace:
+### Phase 3: The Administrator's Oversight
+1.  **Login as Admin:** (Promote your account to `admin` in Firestore).
+2.  **Approve Startup:** Go to the Admin Dashboard ➔ Startups ➔ Review the new submission ➔ Click **Approve**.
+3.  **Broadcast:** Send a global notification "New high-potential startup listed!" to all users.
 
-```dart
-static const String _contractAddress =
-    '0x0000000000000000000000000000000000000000';
-```
+### Phase 4: The Funding Round
+1.  **Back to Founder:** Go to your startup ➔ **Launch Funding Round**.
+2.  **Set Goals:** Set a target amount (e.g., 50 ETH) and equity percentage.
+3.  **Live Status:** The round is now visible on the Investor Dashboard.
 
-With your deployed address:
+### Phase 5: The Strategic Investment
+1.  **Login as Investor:** Browse the "Venture Cards" on the dashboard.
+2.  **Invest:** Select the new startup ➔ **Invest Now**.
+3.  **Payment Proof:** Choose "Manual Escrow" ➔ Upload a bank receipt image ➔ Submit.
+4.  **Admin Verification:** Admin reviews the receipt ➔ **Confirm Investment**.
+5.  **On-Chain Ledger:** Watch the transaction hash appear! You now have an immutable receipt on Ethereum.
 
-```dart
-static const String _contractAddress =
-    '0xYOUR_CONTRACT_ADDRESS_HERE';
-```
-
-> The app works in **mock mode** without a deployed contract. A deterministic mock transaction hash is generated for demo purposes.
+### Phase 6: Profit Distribution
+1.  **Profit Declaration:** Admin or Founder calculates profits and the Admin marks the startup's status as **"Profit Available"**.
+2.  **Investor Claim:** Investors see an **"Action Required"** alert in their Analytics dashboard and submit their payout details (e.g., EasyPaisa or Bank info).
+3.  **Manual Payout & Verification:** Admin reviews the claims in the Profit Distribution hub, processes the manual payout, and records the Transaction Hash.
+4.  **Immutable Record:** The system updates the investor's **Performance Snapshot** and logs the profit distribution on the blockchain.
 
 ---
 
-## Running the App
+## 🔐 Role-Based Access Control
 
-### Install Dependencies
+Users are assigned roles in the `users` collection in Firestore:
+- `investor`: Can browse and fund startups.
+- `entrepreneur`: Can create startups and rounds.
+- `admin`: Full platform oversight.
 
-```bash
-# Flutter
-cd apps/flutter_client
-flutter pub get
+> [!IMPORTANT]
+> To promote a user to Admin, find their document in Firestore and set `role: "admin"`.
 
-# Cloud Functions
-cd apps/firebase_backend/functions
-npm install
-```
+---
 
-### Run on Chrome (Recommended for Development)
+## 📂 Project Structure
 
-```bash
-cd apps/flutter_client
-flutter run -d chrome -t lib/main_dev.dart
-```
-
-### Run on Android Device
-
-```bash
-flutter run -t lib/main_dev.dart
-```
-
-### Run on Android with Blockchain Enabled
-
-```bash
-flutter run -t lib/main_dev.dart \
-  --dart-define=BLOCKCHAIN_PRIVATE_KEY=0xYOUR_SEPOLIA_PRIVATE_KEY
-```
-
-### Run Tests
-
-```bash
-# Flutter unit and widget tests
-cd apps/flutter_client
-flutter test
-
-# Cloud Functions tests
-cd apps/firebase_backend/functions
-npm test
-```
-
-### Analyze Code
-
-```bash
-cd apps/flutter_client
-flutter analyze
+```text
+venturelink/
+├── apps/
+│   ├── flutter_client/         # Mobile/Web Client (Flutter)
+│   │   ├── lib/
+│   │   │   ├── core/           # Config, Theme, Routing
+│   │   │   ├── features/       # Modular features (Auth, Profile, Admin)
+│   │   │   ├── services/       # Blockchain & Firebase logic
+│   │   │   └── shared/         # Common widgets and models
+│   │
+│   ├── firebase_backend/       # Backend Infrastructure
+│   │   ├── functions/          # Node.js TypeScript Functions
+│   │   ├── firestore.rules     # Security rules for DB
+│   │   └── firestore.indexes.json # Performance optimization
+│   │
+│   └── smart_contract/         # Solidity Source Code
 ```
 
 ---
 
-## Demo Accounts
+## 🚀 Production Deployment
 
-Create these in **Firebase Console → Authentication** then set roles in **Firestore → users collection**.
-
-| Role | Email | Password | Firestore role field |
-|---|---|---|---|
-| **Admin** | `admin@venturelink.com` | `Admin123!` | `admin` |
-| **Founder** | `founder@venturelink.com` | `Founder123!` | `entrepreneur` |
-| **Investor** | `investor@venturelink.com` | `Investor123!` | `investor` |
-
-### Demo Workflow
-
-1. Login as **Founder** → Create a startup → Wait for approval
-2. Login as **Admin** → Go to Admin Panel → Approve the startup
-3. Login as **Founder** → Go to your startup → Create a funding round
-4. Login as **Investor** → Browse open rounds → Invest → See blockchain receipt
-5. Login as **Admin** → View platform metrics
+Before going live, ensure:
+1.  **Rules Audit:** Ensure `firestore.rules` are set to production mode.
+2.  **Environment Secrets:** Move all API keys to Firebase Secrets Manager or environment variables.
+3.  **App Check:** Enable Firebase App Check to prevent unauthorized API access.
+4.  **Audit Trail:** Verify that `adminActionLogs` are recording all moderation activities.
 
 ---
 
-## Deployment
+## ❓ Troubleshooting
 
-### Deploy Flutter Web
+**Q: "Permission Denied" in Firestore?**
+A: Ensure you have deployed the rules using `firebase deploy --only firestore`.
 
-```bash
-cd apps/flutter_client
+**Q: "The query requires an index"?**
+A: Click the link provided in the Flutter console to auto-generate the required composite index in the Firebase console.
 
-# Build
-flutter build web -t lib/main_dev.dart --release --web-renderer canvaskit
-
-# Copy to hosting folder
-mkdir -p ../firebase_backend/flutter_web
-cp -r build/web/* ../firebase_backend/flutter_web/
-
-# Deploy
-cd ../firebase_backend
-firebase deploy --only hosting --project venturelink-dev
-```
-
-Live URL: `https://venturelink-dev.web.app`
-
-### Deploy Everything
-
-```bash
-cd apps/firebase_backend
-firebase deploy --project venturelink-dev
-```
-
-### GitHub Actions (Automated CI/CD)
-
-| Workflow | Trigger | Actions |
-|---|---|---|
-| `flutter_ci.yml` | Push to main/develop | Analyze, test, build web |
-| `functions_ci.yml` | Push to functions folder | Lint, build TypeScript |
-| `deploy_prod.yml` | Manual (type DEPLOY) | Deploy functions + hosting |
-| `preview_deploy.yml` | Pull request | Deploy preview channel |
-
-#### Required GitHub Secrets
-
-| Secret | Value |
-|---|---|
-| `FIREBASE_PROJECT_ID` | `venturelink-dev` |
-| `FIREBASE_SERVICE_ACCOUNT` | Contents of service account JSON |
+**Q: Blockchain transaction fails?**
+A: Ensure your Sepolia wallet has enough test ETH for gas fees. Use a [Sepolia Faucet](https://sepoliafaucet.com/) to top up.
 
 ---
 
-## API Reference
+## ⛓️ Blockchain Workflow
 
-All Cloud Functions use callable HTTPS format with consistent response envelope:
+### Architecture: Audit Trail Model
 
-```json
-{
-  "success": true,
-  "data": {},
-  "message": "OK"
-}
-```
+Funderaa uses the blockchain as a tamper-proof public audit trail, not as a payment rail. No real money flows through smart contracts.
 
-### Functions
+### What the blockchain records
+1. Every confirmed investment via `InvestmentLedger.sol`
+2. Every investor ownership stake via `ProfitVault.sol`
+3. Every profit distribution after manual payout via `ProfitVault.sol`
 
-| Function | Type | Auth Required | Role |
-|---|---|---|---|
-| `createStartup` | Callable | ✅ | entrepreneur |
-| `updateStartup` | Callable | ✅ | entrepreneur / admin |
-| `moderateStartup` | Callable | ✅ | admin |
-| `createFundingRound` | Callable | ✅ | entrepreneur |
-| `makeInvestment` | Callable | ✅ | investor |
-| `getPlatformMetrics` | Callable | ✅ | admin |
-| `onUserCreated` | Auth trigger | — | — |
-| `healthCheck` | HTTP | ❌ | — |
+### What happens manually
+1. Investors pay via bank transfer or EasyPaisa
+2. Admin verifies the payment screenshot and approves it
+3. Founders pay out profits via bank transfer or EasyPaisa
+4. Admin records the payout reference on blockchain
 
-### Health Check
+### Why this model
+- Pakistani payment infrastructure is cash/mobile-money based
+- Regulatory clarity: no unlicensed money transmission
+- Blockchain provides the trust layer, not the payment layer
+- Every record is publicly verifiable on Etherscan
 
-```
-GET https://us-central1-venturelink-dev.cloudfunctions.net/healthCheck
-```
+### Deployed Contracts
+- InvestmentLedger: `0xD7ACd2a9FD159E69Bb102A1ca21C9a3e3A5F771B`
+    - Purpose: Records investment facts permanently
+- ProfitVault: `0xf8e81D47203A594245E36C48e151709F0C19fBe8`
+    - Purpose: Records ownership stakes and distribution proofs
 
 ---
 
-## Firestore Collections
+## 📧 Support & Notifications
 
-| Collection | Description | Access |
-|---|---|---|
-| `users/{uid}` | User profiles and roles | Owner + Admin |
-| `startups/{startupId}` | Startup listings | Public (approved) / Owner / Admin |
-| `fundingRounds/{roundId}` | Funding rounds | Public read |
-| `investments/{investmentId}` | Investment records | Investor (own) / Admin |
-| `adminActionLogs/{logId}` | Moderation audit trail | Admin read only |
+### Support Tickets
+Investors and founders can submit **Help & Support** tickets from their profiles. 
+- Tickets are stored in the `supportTickets` collection.
+- Admins review and respond from the Admin Dashboard.
+- Responses trigger an email reply to the user.
 
----
-
-## Security
-
-### Firestore Rules
-- Public read only for **approved startups** and **open rounds**
-- Founders can only modify their own resources
-- Investors can only read their own investments
-- Direct writes to `investments` and `adminActionLogs` are blocked — Cloud Functions only
-- Admins have full access
-
-### Cloud Functions
-- All callable functions verify authentication
-- Role checked from Firestore (source of truth)
-- Atomic transactions used for investments
-- Zod validation on all inputs
-
-### Blockchain
-- Only the platform admin wallet can call `recordInvestment()`
-- All records are immutable once written
-- Smart contract verified on Sourcify and Blockscout
-
-### Environment Variables
-Never commit these files:
-```
-lib/core/config/firebase_options_dev.dart
-lib/core/config/firebase_options_prod.dart
-android/app/google-services.json
-ios/GoogleService-Info.plist
-service-account.json
-```
-
----
-
-## Known Limitations
-
-- Cloud Functions `createStartup` uses direct Firestore write as fallback (App Check not configured)
-- Blockchain is on Sepolia testnet — not real ETH
-- No Stripe payment integration (can be added via Cloud Functions)
-- App Check not enabled (recommended for production)
-
----
-
-## Production Checklist
-
-See [`docs/production_checklist.md`](docs/production_checklist.md) for the full guide covering:
-
-- [ ] Create separate prod Firebase project
-- [ ] Tighten Firestore security rules
-- [ ] Enable Firebase App Check
-- [ ] Deploy smart contract to Ethereum Mainnet
-- [ ] Set up monitoring and alerting
-- [ ] Configure budget alerts in Firebase
-- [ ] Rotate all API keys and service accounts
-- [ ] Enable reCAPTCHA for authentication
-
----
-
-## Project Stats
-
-| Metric | Count |
-|---|---|
-| Flutter Dart files | ~72 |
-| Cloud Function files | 10 |
-| Solidity contract lines | ~100 |
-| Firestore collections | 5 |
-| Cloud Functions deployed | 8 |
-| GitHub Actions workflows | 4 |
-| App screens | 20+ |
-| Total repo files | ~370 |
-
----
-
-## License
-
-This project is licensed under the MIT License — see the [LICENSE](LICENSE) file for details.
-
----
-
-## Acknowledgements
-
-- [Flutter](https://flutter.dev) — Cross-platform UI framework
-- [Firebase](https://firebase.google.com) — Backend as a Service
-- [Riverpod](https://riverpod.dev) — State management
-- [go_router](https://pub.dev/packages/go_router) — Declarative routing
-- [web3dart](https://pub.dev/packages/web3dart) — Ethereum integration
-- [Remix IDE](https://remix.ethereum.org) — Smart contract development
-- [OpenZeppelin](https://openzeppelin.com) — Smart contract security patterns
+### Email System (Firebase Trigger Email)
+Notifications are sent via the **Firebase Trigger Email** extension.
+- **Collection:** `mail`
+- **Fields:** `to`, `replyTo`, `message.subject`, `message.text`.
+- **Configuration:** Requires SMTP/SendGrid credentials configured in the Firebase Console.
 
 ---
 
 <div align="center">
-  <strong>Built with ❤️ as a Final Year Computer Science Project</strong><br/>
-  Funderaa — Connect. Fund. Grow.
+  <strong>VentureLink — Empowering Innovation, Secured by Code.</strong><br/>
+  Built with ❤️ as a Final Year Capstone Project.
 </div>

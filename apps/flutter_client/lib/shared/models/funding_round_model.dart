@@ -15,7 +15,14 @@ class FundingRoundModel {
   final DateTime createdAt;
   final DateTime updatedAt;
   final int investorCount;
+  final double? valuation;
   final String? startupLogoUrl;
+  final String? settlementStatus; // 'unreleased' | 'releasing' | 'released'
+  final double totalProfitEth;
+  final List<ProfitDeposit> profitDeposits;
+  final double totalDistributedUsd;
+  final DateTime? lastDistributionAt;
+  final int distributionCount;
 
   const FundingRoundModel({
     required this.id,
@@ -31,15 +38,24 @@ class FundingRoundModel {
     required this.createdAt,
     required this.updatedAt,
     required this.investorCount,
+    this.valuation,
     this.startupLogoUrl,
+    this.settlementStatus,
+    this.totalProfitEth = 0,
+    this.profitDeposits = const [],
+    this.totalDistributedUsd = 0,
+    this.lastDistributionAt,
+    this.distributionCount = 0,
   });
 
   double get progressPercent =>
       targetAmount > 0 ? (raisedAmount / targetAmount * 100).clamp(0, 100) : 0;
 
-  double get remainingAmount => (targetAmount - raisedAmount).clamp(0, targetAmount);
+  double get remainingAmount =>
+      (targetAmount - raisedAmount).clamp(0, targetAmount);
 
-  bool get isOpen => status == RoundStatus.open && deadline.isAfter(DateTime.now());
+  bool get isOpen =>
+      status == RoundStatus.open && deadline.isAfter(DateTime.now());
 
   factory FundingRoundModel.fromFirestore(DocumentSnapshot doc) {
     final data = doc.data() as Map<String, dynamic>;
@@ -57,7 +73,19 @@ class FundingRoundModel {
       createdAt: (data['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
       updatedAt: (data['updatedAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
       investorCount: data['investorCount'] as int? ?? 0,
+      valuation: (data['valuation'] as num?)?.toDouble(),
       startupLogoUrl: data['startupLogoUrl'] as String?,
+      settlementStatus: data['settlementStatus'] as String?,
+      totalProfitEth: (data['totalProfitEth'] as num?)?.toDouble() ?? 0,
+      profitDeposits: (data['profitDeposits'] as List?)
+              ?.map((e) =>
+                  ProfitDeposit.fromMap(Map<String, dynamic>.from(e as Map)))
+              .toList() ??
+          const [],
+      totalDistributedUsd:
+          (data['totalDistributedUsd'] as num?)?.toDouble() ?? 0,
+      lastDistributionAt: (data['lastDistributionAt'] as Timestamp?)?.toDate(),
+      distributionCount: data['distributionCount'] as int? ?? 0,
     );
   }
 
@@ -74,6 +102,47 @@ class FundingRoundModel {
         'createdAt': Timestamp.fromDate(createdAt),
         'updatedAt': Timestamp.fromDate(updatedAt),
         'investorCount': investorCount,
+        if (valuation != null) 'valuation': valuation,
         if (startupLogoUrl != null) 'startupLogoUrl': startupLogoUrl,
+        'totalProfitEth': totalProfitEth,
+        'profitDeposits': profitDeposits.map((e) => e.toMap()).toList(),
+        'totalDistributedUsd': totalDistributedUsd,
+        if (lastDistributionAt != null)
+          'lastDistributionAt': Timestamp.fromDate(lastDistributionAt!),
+        'distributionCount': distributionCount,
+      };
+}
+
+class ProfitDeposit {
+  final String txHash;
+  final double amountEth;
+  final String founderId;
+  final DateTime createdAt;
+
+  const ProfitDeposit({
+    required this.txHash,
+    required this.amountEth,
+    required this.founderId,
+    required this.createdAt,
+  });
+
+  factory ProfitDeposit.fromMap(Map<String, dynamic> data) {
+    return ProfitDeposit(
+      txHash: data['txHash'] as String? ?? '',
+      amountEth: (data['amountEth'] as num?)?.toDouble() ?? 0,
+      founderId: data['founderId'] as String? ?? '',
+      createdAt: (data['createdAt'] is Timestamp)
+          ? (data['createdAt'] as Timestamp).toDate()
+          : DateTime.fromMillisecondsSinceEpoch(
+              ((data['createdAt'] ?? 0) as num).toInt(),
+            ),
+    );
+  }
+
+  Map<String, dynamic> toMap() => {
+        'txHash': txHash,
+        'amountEth': amountEth,
+        'founderId': founderId,
+        'createdAt': Timestamp.fromDate(createdAt),
       };
 }

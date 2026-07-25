@@ -76,6 +76,28 @@ class AppStrings {
       'including potential loss of your entire investment. '
       'Returns are not guaranteed. Only invest what you can afford to lose.';
 
+// Actions
+static const String save = 'Save';
+static const String cancel = 'Cancel';
+static const String approve = 'Approve';
+static const String reject = 'Reject';
+static const String delete = 'Delete';
+static const String confirm = 'Confirm';
+static const String close = 'Close';
+static const String back = 'Back';
+static const String next = 'Next';
+static const String skip = 'Skip';
+static const String done = 'Done';
+static const String edit = 'Edit';
+static const String submit = 'Submit';
+static const String getStarted = 'Get Started';
+static const String signIn = 'Sign In';
+static const String signUp = 'Sign Up';
+static const String signOut = 'Sign Out';
+static const String continueText = 'Continue';
+static const String yes = 'Yes';
+static const String no = 'No';
+static const String sendResetEmail = 'Send Reset Email';
   // Profile
   static const String profile = 'Profile';
   static const String editProfile = 'Edit Profile';

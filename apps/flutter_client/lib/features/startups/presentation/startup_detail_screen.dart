@@ -3,22 +3,21 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../domain/startup_notifier.dart';
 import '../../auth/domain/auth_notifier.dart';
-import '../../funding_rounds/domain/round_notifier.dart';
 
 import '../../../core/constants/app_sizes.dart';
-import '../../../core/extensions/context_extensions.dart';
-import '../../../shared/enums/user_role.dart';
 import '../../../shared/models/startup_model.dart';
 import '../../../shared/models/funding_round_model.dart';
-import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/error_view.dart';
-import '../../../shared/widgets/loading_indicator.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/shimmer_loading.dart';
 import '../../../shared/widgets/premium_card.dart';
+import '../../../shared/widgets/fdr_badge.dart';
 import '../../../shared/enums/startup_status.dart';
+import '../../../shared/widgets/venture_card.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:url_launcher/url_launcher.dart';
+import './widgets/diligence_report_widget.dart';
 
 class StartupDetailScreen extends ConsumerWidget {
   final String startupId;
@@ -62,7 +61,7 @@ class StartupDetailScreen extends ConsumerWidget {
         if (startup == null) {
           return const Scaffold(body: ErrorView(message: 'Startup not found'));
         }
-        final s = startup as StartupModel;
+        final s = startup;
         final isOwner = user?.uid == s.founderId;
 
         return Scaffold(
@@ -76,17 +75,32 @@ class StartupDetailScreen extends ConsumerWidget {
                 ),
             ],
           ),
-          body: SingleChildScrollView(
-            padding: const EdgeInsets.all(AppSizes.md),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _StartupHeader(startup: s),
-                const SizedBox(height: AppSizes.lg),
-                _InfoSection(startup: s),
-                const SizedBox(height: AppSizes.lg),
-                _RoundsSection(startupId: startupId, isOwner: isOwner),
-              ],
+          body: RefreshIndicator(
+            onRefresh: () async {
+              ref.invalidate(startupDetailProvider(startupId));
+              ref.invalidate(startupRoundsProvider(startupId));
+              await Future.delayed(const Duration(milliseconds: 500));
+            },
+            color: AppTheme.primary,
+            child: SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.all(AppSizes.md),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _StartupHeader(startup: s),
+                  const SizedBox(height: AppSizes.lg),
+                  _InfoSection(startup: s),
+                  if (s.website != null) ...[
+                    const SizedBox(height: AppSizes.md),
+                    _VisitWebsiteButton(website: s.website!),
+                  ],
+                  const SizedBox(height: AppSizes.lg),
+                  DiligenceReportWidget(startup: s),
+                  const SizedBox(height: AppSizes.lg),
+                  _RoundsSection(startupId: startupId, isOwner: isOwner),
+                ],
+              ),
             ),
           ),
           floatingActionButton: isOwner
@@ -148,10 +162,24 @@ class _StartupHeader extends StatelessWidget {
                 tag: 'startup_name_${startup.id}',
                 child: Material(
                   color: Colors.transparent,
-                  child: Text(startup.name,
-                      style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                            fontWeight: FontWeight.bold,
-                          )),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Wrap(
+                        spacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          FDRBadge(startupNumber: startup.startupNumber, showCopyButton: true),
+                          if (startup.isSpecialCategory) const SpecialCategoryBadge(),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text(startup.name,
+                          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                                fontWeight: FontWeight.bold,
+                              )),
+                    ],
+                  ),
                 ),
               ),
               Text(startup.industry,
@@ -345,13 +373,72 @@ class _RoundsSection extends ConsumerWidget {
             return Column(
               children: rounds
                   .map((r) => _RoundTile(
-                      round: r as FundingRoundModel,
+                      round: r,
                       startupId: startupId))
                   .toList(),
             );
           },
         ),
       ],
+    );
+  }
+}
+
+class _VisitWebsiteButton extends StatelessWidget {
+  final String website;
+  const _VisitWebsiteButton({required this.website});
+
+  String _formatWebsite(String url) {
+    return url
+        .replaceFirst(RegExp(r'^https?://'), '')
+        .replaceFirst(RegExp(r'^www\\.'), '');
+  }
+
+  Future<void> _openWebsite(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final uri = Uri.tryParse(website);
+    if (uri == null) {
+      messenger.clearSnackBars();
+      messenger.showSnackBar(
+        SnackBar(
+          content: const Text('Invalid website URL.'),
+          backgroundColor: AppTheme.error,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(8),
+          ),
+          margin: const EdgeInsets.all(16),
+        ),
+      );
+      return;
+    }
+    if (!await canLaunchUrl(uri)) {
+      messenger.clearSnackBars();
+      messenger.showSnackBar(
+        SnackBar(
+          content: const Text('Could not open the website.'),
+          backgroundColor: AppTheme.error,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(8),
+          ),
+          margin: const EdgeInsets.all(16),
+        ),
+      );
+      return;
+    }
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: double.infinity,
+      child: OutlinedButton.icon(
+        onPressed: () => _openWebsite(context),
+        icon: const Icon(Icons.language_rounded),
+        label: Text('Visit Website (${_formatWebsite(website)})'),
+      ),
     );
   }
 }

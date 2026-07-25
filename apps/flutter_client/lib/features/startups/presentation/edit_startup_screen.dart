@@ -25,7 +25,7 @@ class EditStartupScreen extends ConsumerWidget {
       error: (e, _) => Scaffold(body: ErrorView(message: e.toString())),
       data: (startup) => startup == null
           ? const Scaffold(body: ErrorView(message: 'Not found'))
-          : _EditForm(startup: startup as StartupModel),
+          : _EditForm(startup: startup),
     );
   }
 }

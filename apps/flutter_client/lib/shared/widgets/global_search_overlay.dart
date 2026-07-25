@@ -1,6 +1,5 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/theme/app_theme.dart';
@@ -13,10 +12,12 @@ class GlobalSearchOverlay extends ConsumerStatefulWidget {
   const GlobalSearchOverlay({super.key});
 
   @override
-  ConsumerState<GlobalSearchOverlay> createState() => _GlobalSearchOverlayState();
+  ConsumerState<GlobalSearchOverlay> createState() =>
+      _GlobalSearchOverlayState();
 }
 
-class _GlobalSearchOverlayState extends ConsumerState<GlobalSearchOverlay> with SingleTickerProviderStateMixin {
+class _GlobalSearchOverlayState extends ConsumerState<GlobalSearchOverlay>
+    with SingleTickerProviderStateMixin {
   final _searchController = TextEditingController();
   final _focusNode = FocusNode();
   late AnimationController _animationController;
@@ -56,7 +57,8 @@ class _GlobalSearchOverlayState extends ConsumerState<GlobalSearchOverlay> with 
 
   void _close() async {
     await _animationController.reverse();
-    if (mounted) Navigator.of(context).pop();
+    if (!mounted) return;
+    Navigator.of(context).pop();
   }
 
   @override
@@ -81,7 +83,7 @@ class _GlobalSearchOverlayState extends ConsumerState<GlobalSearchOverlay> with 
               ),
             ),
           ),
-          
+
           // Search Modal
           SafeArea(
             child: Padding(
@@ -182,7 +184,8 @@ class _GlobalSearchOverlayState extends ConsumerState<GlobalSearchOverlay> with 
               shrinkWrap: true,
               padding: const EdgeInsets.all(8),
               itemCount: results.length,
-              separatorBuilder: (_, __) => const Divider(height: 1, color: AppTheme.border),
+              separatorBuilder: (_, __) =>
+                  const Divider(height: 1, color: AppTheme.border),
               itemBuilder: (context, index) {
                 final item = results[index];
                 return ListTile(
@@ -190,7 +193,9 @@ class _GlobalSearchOverlayState extends ConsumerState<GlobalSearchOverlay> with 
                     width: 40,
                     height: 40,
                     decoration: BoxDecoration(
-                      color: item.isStartup ? AppTheme.primaryLight : AppTheme.secondaryLight,
+                      color: item.isStartup
+                          ? AppTheme.primaryLight
+                          : AppTheme.secondaryLight,
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: item.logoUrl != null
@@ -199,17 +204,26 @@ class _GlobalSearchOverlayState extends ConsumerState<GlobalSearchOverlay> with 
                             child: CachedNetworkImage(
                               imageUrl: item.logoUrl!,
                               fit: BoxFit.cover,
-                              placeholder: (context, url) => const ShimmerContainer(width: 40, height: 40),
+                              placeholder: (context, url) =>
+                                  const ShimmerContainer(width: 40, height: 40),
                               errorWidget: (context, url, error) => Icon(
-                                item.isStartup ? Icons.business : Icons.account_balance,
-                                color: item.isStartup ? AppTheme.primary : AppTheme.secondary,
+                                item.isStartup
+                                    ? Icons.business
+                                    : Icons.account_balance,
+                                color: item.isStartup
+                                    ? AppTheme.primary
+                                    : AppTheme.secondary,
                                 size: 20,
                               ),
                             ),
                           )
                         : Icon(
-                            item.isStartup ? Icons.business : Icons.account_balance,
-                            color: item.isStartup ? AppTheme.primary : AppTheme.secondary,
+                            item.isStartup
+                                ? Icons.business
+                                : Icons.account_balance,
+                            color: item.isStartup
+                                ? AppTheme.primary
+                                : AppTheme.secondary,
                             size: 20,
                           ),
                   ),
@@ -222,9 +236,11 @@ class _GlobalSearchOverlayState extends ConsumerState<GlobalSearchOverlay> with 
                   ),
                   subtitle: Text(
                     item.subtitle,
-                    style: const TextStyle(color: AppTheme.textMuted, fontSize: 12),
+                    style: const TextStyle(
+                        color: AppTheme.textMuted, fontSize: 12),
                   ),
-                  trailing: const Icon(Icons.chevron_right, size: 16, color: AppTheme.textMuted),
+                  trailing: const Icon(Icons.chevron_right,
+                      size: 16, color: AppTheme.textMuted),
                   onTap: () {
                     _close();
                     context.push(item.route);
@@ -247,10 +263,12 @@ class _GlobalSearchOverlayState extends ConsumerState<GlobalSearchOverlay> with 
         mainAxisSize: MainAxisSize.min,
         children: [
           _keyLabel('ESC'),
-          const Text(' to close', style: TextStyle(color: AppTheme.textMuted, fontSize: 12)),
+          const Text(' to close',
+              style: TextStyle(color: AppTheme.textMuted, fontSize: 12)),
           const SizedBox(width: 16),
           _keyLabel('↵'),
-          const Text(' to select', style: TextStyle(color: AppTheme.textMuted, fontSize: 12)),
+          const Text(' to select',
+              style: TextStyle(color: AppTheme.textMuted, fontSize: 12)),
         ],
       ),
     );

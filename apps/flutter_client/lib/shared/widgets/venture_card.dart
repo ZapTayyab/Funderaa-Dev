@@ -153,6 +153,39 @@ class StatusBadge extends StatelessWidget {
   }
 }
 
+/// Special category badge widget
+class SpecialCategoryBadge extends StatelessWidget {
+  const SpecialCategoryBadge({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: const Color(0xFF10B981).withOpacity(0.1), // Emerald green
+        borderRadius: BorderRadius.circular(AppSizes.radiusFull),
+        border: Border.all(color: const Color(0xFF10B981).withOpacity(0.3)),
+      ),
+      child: const Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.volunteer_activism_rounded, size: 12, color: Color(0xFF10B981)),
+          SizedBox(width: 4),
+          Text(
+            'Special Impact',
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.bold,
+              color: Color(0xFF10B981),
+              letterSpacing: 0.2,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Blockchain verified badge
 class BlockchainBadge extends StatelessWidget {
   final String? txHash;
@@ -234,7 +267,7 @@ class DataConfidenceRow extends StatelessWidget {
         const SizedBox(width: 6),
         Text(
           isLive ? 'Live · Updated $lastUpdated' : 'Last updated $lastUpdated',
-          style: TextStyle(
+          style: const TextStyle(
             fontSize: 11,
             color: AppTheme.textMuted,
           ),

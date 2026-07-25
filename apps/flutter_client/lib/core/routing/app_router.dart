@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'main_layout.dart';
 import 'route_names.dart';
 import '../../features/auth/domain/auth_notifier.dart';
 import '../../features/auth/domain/auth_state.dart';
@@ -8,9 +9,9 @@ import '../../features/auth/presentation/login_screen.dart';
 import '../../features/auth/presentation/register_screen.dart';
 import '../../features/auth/presentation/forgot_password_screen.dart';
 import '../../features/auth/presentation/splash_screen.dart';
-import '../../features/dashboard/presentation/founder_dashboard.dart';
-import '../../features/dashboard/presentation/investor_dashboard.dart';
-import '../../features/dashboard/presentation/admin_dashboard.dart';
+import '../../features/dashboard/presentation/founder_dashboard_redesign.dart';
+import '../../features/dashboard/presentation/investor_dashboard_redesign.dart';
+import '../../features/dashboard/presentation/admin_dashboard_redesign.dart';
 import '../../features/startups/presentation/startup_list_screen.dart';
 import '../../features/startups/presentation/startup_detail_screen.dart';
 import '../../features/startups/presentation/create_startup_screen.dart';
@@ -19,12 +20,18 @@ import '../../features/funding_rounds/presentation/round_detail_screen.dart';
 import '../../features/funding_rounds/presentation/create_round_screen.dart';
 import '../../features/investments/presentation/invest_screen.dart';
 import '../../features/investments/presentation/my_investments_screen.dart';
-import '../../features/profile/presentation/profile_screen.dart';
+import '../../features/explorer/presentation/blockchain_explorer_screen.dart';
+import '../../features/profile/presentation/profile_screen_redesign.dart';
 import '../../features/admin/presentation/admin_startup_list_screen.dart';
 import '../../features/admin/presentation/admin_startup_detail_screen.dart';
+import '../../features/admin/presentation/admin_payment_review_screen.dart';
+import '../../features/admin/presentation/admin_payment_detail_screen.dart';
+import '../../features/admin/presentation/admin_payment_settings_screen.dart';
+import '../../features/admin/presentation/admin_verification_list_screen.dart';
+import '../../features/notifications/presentation/notification_list_screen.dart';
 import '../../features/startups/presentation/my_startups_screen.dart';
 import '../../shared/enums/user_role.dart';
-import 'main_layout.dart';
+import '../../features/profile/presentation/verification_screen.dart';
 
 class RouterNotifier extends ChangeNotifier {
   AuthState _authState;
@@ -39,8 +46,7 @@ class RouterNotifier extends ChangeNotifier {
   }
 }
 
-final routerNotifierProvider =
-    ChangeNotifierProvider<RouterNotifier>((ref) {
+final routerNotifierProvider = ChangeNotifierProvider<RouterNotifier>((ref) {
   final notifier = RouterNotifier(ref.read(authNotifierProvider));
   ref.listen<AuthState>(authNotifierProvider, (_, next) {
     notifier.update(next);
@@ -49,41 +55,43 @@ final routerNotifierProvider =
 });
 
 final routerProvider = Provider<GoRouter>((ref) {
-  final routerNotifier = ref.watch(routerNotifierProvider);
+  final routerNotifier = ref.read(routerNotifierProvider);
 
   return GoRouter(
     initialLocation: RouteNames.splash,
     refreshListenable: routerNotifier,
     redirect: (context, state) {
-  final authState = routerNotifier.authState;
-  final isAuthenticated = authState.user != null;
-  final isLoading = authState.isLoading;
-  final path = state.matchedLocation;
+      final authState = routerNotifier.authState;
+      final isAuthenticated = authState.user != null;
+      final isLoading = authState.isLoading;
+      final path = state.matchedLocation;
 
-  final authPaths = [
-    RouteNames.login,
-    RouteNames.register,
-    RouteNames.forgotPassword,
-  ];
+      final authPaths = [
+        RouteNames.login,
+        RouteNames.register,
+        RouteNames.forgotPassword,
+      ];
 
-  // While auth is loading stay put
-  if (isLoading) return null;
+      // While auth is loading stay put
+      if (isLoading) return null;
 
-  // Splash — user controls this, never auto redirect TO splash
-  if (path == RouteNames.splash) return null;
+      // Splash route: if already authenticated, skip onboarding/splash immediately.
+      if (path == RouteNames.splash) {
+        return isAuthenticated ? RouteNames.dashboard : null;
+      }
 
-  // Not authenticated → login
-  if (!isAuthenticated && !authPaths.contains(path)) {
-    return RouteNames.login;
-  }
+      // Not authenticated → login
+      if (!isAuthenticated && !authPaths.contains(path)) {
+        return RouteNames.login;
+      }
 
-  // Authenticated on auth pages → dashboard
-  if (isAuthenticated && authPaths.contains(path)) {
-    return RouteNames.dashboard;
-  }
+      // Authenticated on auth pages → dashboard
+      if (isAuthenticated && authPaths.contains(path)) {
+        return RouteNames.dashboard;
+      }
 
-  return null;
-},
+      return null;
+    },
     routes: [
       GoRoute(
         path: RouteNames.splash,
@@ -101,6 +109,10 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: RouteNames.forgotPassword,
         builder: (_, __) => const ForgotPasswordScreen(),
       ),
+      GoRoute(
+        path: RouteNames.verification,
+        builder: (_, __) => const VerificationScreen(),
+      ),
       ShellRoute(
         builder: (context, state, child) => MainLayout(child: child),
         routes: [
@@ -108,11 +120,13 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: RouteNames.dashboard,
             builder: (context, state) {
               final user = routerNotifier.authState.user;
-              debugPrint('=== DASHBOARD ROLE: ${user?.role?.name} ===');
+              debugPrint(
+                '=== DASHBOARD ROLE: ${user?.role.name ?? 'unknown'} ===',
+              );
               return switch (user?.role) {
-                UserRole.admin => const AdminDashboard(),
-                UserRole.entrepreneur => const FounderDashboard(),
-                _ => const InvestorDashboard(),
+                UserRole.admin => const AdminDashboardRedesign(),
+                UserRole.entrepreneur => const FounderDashboardRedesign(),
+                _ => const InvestorDashboardRedesign(),
               };
             },
           ),
@@ -133,8 +147,61 @@ final routerProvider = Provider<GoRouter>((ref) {
             builder: (_, __) => const MyInvestmentsScreen(),
           ),
           GoRoute(
+            path: '/blockchain-explorer',
+            builder: (_, __) => const BlockchainExplorerScreen(),
+          ),
+          GoRoute(
             path: RouteNames.profile,
-            builder: (_, __) => const ProfileScreen(),
+            builder: (_, __) => const ProfileScreenRedesign(),
+          ),
+          GoRoute(
+            path: RouteNames.notifications,
+            builder: (_, __) => const NotificationListScreen(),
+          ),
+          GoRoute(
+            path: '/admin/pending',
+            builder: (_, __) => const AdminStartupListScreen(),
+          ),
+          GoRoute(
+            path: '/admin/startups/:startupId',
+            pageBuilder: (context, state) {
+              final startupId = state.pathParameters['startupId']!;
+              return CustomTransitionPage(
+                key: state.pageKey,
+                child: AdminStartupDetailScreen(startupId: startupId),
+                transitionsBuilder:
+                    (context, animation, secondaryAnimation, child) {
+                  return SlideTransition(
+                    position: animation.drive(
+                      Tween<Offset>(
+                        begin: const Offset(0, 0.1),
+                        end: Offset.zero,
+                      ).chain(CurveTween(curve: Curves.easeOutCubic)),
+                    ),
+                    child: FadeTransition(opacity: animation, child: child),
+                  );
+                },
+              );
+            },
+          ),
+          GoRoute(
+            path: RouteNames.adminPaymentReview,
+            builder: (_, __) => const AdminPaymentReviewScreen(),
+          ),
+          GoRoute(
+            path: RouteNames.adminPaymentDetail,
+            builder: (context, state) {
+              final submissionId = state.pathParameters['submissionId']!;
+              return AdminPaymentDetailScreen(submissionId: submissionId);
+            },
+          ),
+          GoRoute(
+            path: RouteNames.adminPaymentSettings,
+            builder: (_, __) => const AdminPaymentSettingsScreen(),
+          ),
+          GoRoute(
+            path: RouteNames.adminVerifications,
+            builder: (_, __) => const AdminVerificationListScreen(),
           ),
         ],
       ),
@@ -145,7 +212,8 @@ final routerProvider = Provider<GoRouter>((ref) {
           return CustomTransitionPage(
             key: state.pageKey,
             child: StartupDetailScreen(startupId: startupId),
-            transitionsBuilder: (context, animation, secondaryAnimation, child) {
+            transitionsBuilder:
+                (context, animation, secondaryAnimation, child) {
               return SlideTransition(
                 position: animation.drive(
                   Tween<Offset>(
@@ -189,35 +257,9 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
         ],
       ),
-      GoRoute(
-        path: RouteNames.adminPanel,
-        builder: (_, __) => const AdminStartupListScreen(),
-      ),
-      GoRoute(
-        path: '/admin/startups/:startupId',
-        pageBuilder: (context, state) {
-          final startupId = state.pathParameters['startupId']!;
-          return CustomTransitionPage(
-            key: state.pageKey,
-            child: AdminStartupDetailScreen(startupId: startupId),
-            transitionsBuilder: (context, animation, secondaryAnimation, child) {
-              return SlideTransition(
-                position: animation.drive(
-                  Tween<Offset>(
-                    begin: const Offset(0, 0.1),
-                    end: Offset.zero,
-                  ).chain(CurveTween(curve: Curves.easeOutCubic)),
-                ),
-                child: FadeTransition(opacity: animation, child: child),
-              );
-            },
-          );
-        },
-      ),
     ],
     errorBuilder: (context, state) => Scaffold(
-      body: Center(
-          child: Text('Page not found: ${state.error}')),
+      body: Center(child: Text('Page not found: ${state.error}')),
     ),
   );
 });

@@ -3,7 +3,6 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:uuid/uuid.dart';
 import '../../../services/firebase_service.dart';
 import '../../../shared/models/startup_model.dart';
-import '../../../shared/enums/startup_status.dart';
 import '../../../core/errors/app_exception.dart';
 import '../../../core/errors/error_handler.dart';
 
@@ -39,7 +38,7 @@ class StartupRepository {
   Stream<List<StartupModel>> watchPendingStartups() {
     return _db
         .collection(FirebaseService.startupsCollection)
-        .where('status', isEqualTo: 'pending')
+        .where('status', isEqualTo: 'submitted')
         .orderBy('createdAt', descending: true)
         .snapshots()
         .map((snap) => snap.docs.map(StartupModel.fromFirestore).toList());
@@ -55,7 +54,7 @@ class StartupRepository {
       return StartupModel.fromFirestore(doc);
     } catch (e, stack) {
       ErrorHandler.log('Get startup failed', error: e, stackTrace: stack);
-      throw AppException(
+      throw const AppException(
           message: 'Failed to load startup', code: 'fetch-failed');
     }
   }
@@ -73,7 +72,7 @@ class StartupRepository {
     try {
       final user = FirebaseAuth.instance.currentUser;
       if (user == null) {
-        throw AppException(
+        throw const AppException(
             message: 'You must be logged in', code: 'unauthenticated');
       }
 
@@ -111,10 +110,43 @@ class StartupRepository {
         'location': data['location'] ?? '',
         'teamSize': data['teamSize'] ?? 1,
         'logoUrl': null,
-        'status': 'pending',
+        'status': 'submitted',
         'rejectionReason': null,
         'createdAt': FieldValue.serverTimestamp(),
         'updatedAt': FieldValue.serverTimestamp(),
+        
+        // Legal Identity
+        'businessRegNumber': data['businessRegNumber'],
+        'countryOfRegistration': data['countryOfRegistration'],
+        'yearFounded': data['yearFounded'],
+        'businessType': data['businessType'],
+        
+        // Founder Verification
+        'founderLegalName': data['founderLegalName'],
+        'founderCNIC': data['founderCNIC'],
+        'founderLinkedIn': data['founderLinkedIn'],
+        'founderPhone': data['founderPhone'],
+        
+        // Startup Credibility
+        'currentStage': data['currentStage'],
+        'monthlyRevenue': data['monthlyRevenue'],
+        'customerCount': data['customerCount'],
+        'previousFunding': data['previousFunding'],
+        'teamFullTime': data['teamFullTime'],
+        'teamPartTime': data['teamPartTime'],
+        
+        // Financials
+        'targetAmount': data['targetAmount'],
+        'equityOffered': data['equityOffered'],
+        'burnRate': data['burnRate'],
+        
+        // Risk assessment (Client-side pre-fill, server-side verified)
+        'riskScore': _calculateInitialRisk(data),
+        'riskFlags': _getRiskFlags(data),
+        'declarationSignature': data['declarationSignature'],
+        'ipAddress': null, // Set by backend if using Functions
+        
+        'isSpecialCategory': data['isSpecialCategory'] ?? false,
       });
 
       ErrorHandler.log('Startup $startupId created by ${user.uid}');
@@ -151,5 +183,33 @@ class StartupRepository {
     } on FirebaseException catch (e) {
       throw AppException.fromFirebase(e);
     }
+  }
+  Future<void> uploadDocument(String startupId, String fieldName, String url) async {
+    try {
+      await _db
+          .collection(FirebaseService.startupsCollection)
+          .doc(startupId)
+          .update({
+        'documents.$fieldName': url,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    } on FirebaseException catch (e) {
+      throw AppException.fromFirebase(e);
+    }
+  }
+
+  int _calculateInitialRisk(Map<String, dynamic> data) {
+    int score = 0;
+    if (data['businessRegNumber'] == null) score += 1;
+    if ((data['targetAmount'] as num? ?? 0) > 1000000) score += 1;
+    if ((data['equityOffered'] as num? ?? 0) > 30) score += 1;
+    return score;
+  }
+
+  List<String> _getRiskFlags(Map<String, dynamic> data) {
+    final flags = <String>[];
+    if (data['businessRegNumber'] == null) flags.add('No registration number');
+    if ((data['targetAmount'] as num? ?? 0) > 1000000) flags.add('High funding ask');
+    return flags;
   }
 }

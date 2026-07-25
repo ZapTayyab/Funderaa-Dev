@@ -4,15 +4,15 @@ import 'package:go_router/go_router.dart';
 import '../domain/startup_notifier.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/constants/app_sizes.dart';
-import '../../../core/routing/route_names.dart';
 import '../../../shared/models/startup_model.dart';
 import '../../../shared/widgets/empty_state_view.dart';
 import '../../../shared/widgets/error_view.dart';
-import '../../../shared/widgets/skeleton_loader.dart';
 
 import '../../../core/utils/formatters.dart';
 import '../../../shared/widgets/premium_card.dart';
 import '../../../shared/widgets/shimmer_loading.dart';
+import '../../../shared/widgets/fdr_badge.dart';
+import '../../../shared/widgets/venture_card.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 
 class StartupListScreen extends ConsumerStatefulWidget {
@@ -26,7 +26,7 @@ class StartupListScreen extends ConsumerStatefulWidget {
 class _StartupListScreenState extends ConsumerState<StartupListScreen> {
   final _searchController = TextEditingController();
   String _searchQuery = '';
-  String _selectedIndustry = 'All';
+  final String _selectedIndustry = 'All';
 
   @override
   void dispose() {
@@ -40,8 +40,16 @@ class _StartupListScreenState extends ConsumerState<StartupListScreen> {
 
     return Scaffold(
       backgroundColor: AppTheme.background,
-      body: CustomScrollView(
-        slivers: [
+      body: RefreshIndicator(
+        onRefresh: () async {
+          ref.invalidate(approvedStartupsProvider);
+          await Future.delayed(const Duration(milliseconds: 500));
+        },
+        displacement: MediaQuery.of(context).padding.top + 20,
+        color: AppTheme.primary,
+        child: CustomScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          slivers: [
           // ── App bar ──────────────────────────────────────
           SliverAppBar(
             expandedHeight: 130,
@@ -61,14 +69,14 @@ class _StartupListScreenState extends ConsumerState<StartupListScreen> {
                     end: Alignment.bottomCenter,
                   ),
                 ),
-                child: SafeArea(
+                child: const SafeArea(
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(
+                    padding: EdgeInsets.fromLTRB(
                         Spacing.s4, Spacing.s4, Spacing.s4, 0),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
+                        Text(
                           'Startups',
                           style: TextStyle(
                             color: Colors.white,
@@ -77,8 +85,8 @@ class _StartupListScreenState extends ConsumerState<StartupListScreen> {
                             letterSpacing: -0.3,
                           ),
                         ),
-                        const SizedBox(height: 2),
-                        const Text(
+                        SizedBox(height: 2),
+                        Text(
                           'Discover investment opportunities',
                           style: TextStyle(
                             color: Colors.white70,
@@ -253,6 +261,7 @@ class _StartupListScreenState extends ConsumerState<StartupListScreen> {
           ),
         ],
       ),
+    ),
     );
   }
 }
@@ -325,6 +334,15 @@ class _StartupCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    Wrap(
+                      spacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        FDRBadge(startupNumber: startup.startupNumber),
+                        if (startup.isSpecialCategory) const SpecialCategoryBadge(),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
                     Hero(
                       tag: 'startup_name_${startup.id}',
                       child: Material(

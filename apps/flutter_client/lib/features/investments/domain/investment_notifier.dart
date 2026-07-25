@@ -2,15 +2,27 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/investment_repository.dart';
 import '../../../core/errors/error_handler.dart';
 import 'investment_state.dart';
+import '../../../shared/models/investment_model.dart';
 
 final investmentRepositoryProvider =
     Provider<InvestmentRepository>((ref) => InvestmentRepository());
 
 final myInvestmentsProvider =
-    StreamProvider.family<List<dynamic>, String>((ref, investorId) {
+    StreamProvider.family<List<InvestmentModel>, String>((ref, investorId) {
   return ref
       .read(investmentRepositoryProvider)
       .watchInvestorInvestments(investorId);
+});
+
+final latestInvestmentsProvider = StreamProvider<List<InvestmentModel>>((ref) {
+  return ref
+      .read(investmentRepositoryProvider)
+      .watchLatestInvestments(limit: 5);
+});
+
+final roundInvestmentsProvider =
+    StreamProvider.family<List<InvestmentModel>, String>((ref, roundId) {
+  return ref.read(investmentRepositoryProvider).watchRoundInvestments(roundId);
 });
 
 final investFormNotifierProvider =
@@ -24,7 +36,8 @@ class InvestFormNotifier extends StateNotifier<InvestFormState> {
   InvestFormNotifier(this._repo) : super(const InvestFormState());
 
   Future<void> invest(Map<String, dynamic> data) async {
-    state = state.copyWith(isSubmitting: true, clearError: true, success: false);
+    state =
+        state.copyWith(isSubmitting: true, clearError: true, success: false);
     try {
       await _repo.makeInvestment(data);
       state = state.copyWith(isSubmitting: false, success: true);

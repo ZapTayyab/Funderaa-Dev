@@ -15,11 +15,19 @@ class InvestmentRepository {
         .map((snap) => snap.docs.map(InvestmentModel.fromFirestore).toList());
   }
 
+  Stream<List<InvestmentModel>> watchLatestInvestments({int limit = 5}) {
+    return _db
+        .collection(FirebaseService.investmentsCollection)
+        .orderBy('createdAt', descending: true)
+        .limit(limit)
+        .snapshots()
+        .map((snap) => snap.docs.map(InvestmentModel.fromFirestore).toList());
+  }
+
   Stream<List<InvestmentModel>> watchRoundInvestments(String roundId) {
     return _db
         .collection(FirebaseService.investmentsCollection)
         .where('roundId', isEqualTo: roundId)
-        .orderBy('createdAt', descending: true)
         .snapshots()
         .map((snap) => snap.docs.map(InvestmentModel.fromFirestore).toList());
   }

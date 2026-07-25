@@ -5,7 +5,6 @@ import '../../../core/errors/error_handler.dart';
 import '../../../services/firebase_service.dart';
 import '../../../shared/enums/user_role.dart';
 import '../../../shared/models/user_model.dart';
-import 'package:flutter/foundation.dart';
 
 class AuthRepository {
   final FirebaseAuth _auth = FirebaseService.auth;
@@ -101,14 +100,13 @@ class AuthRepository {
         .get(const GetOptions(source: Source.server));
 
     if (!doc.exists) {
-      throw AppException(
+      throw const AppException(
         message: 'Account not found. Please register again.',
         code: 'user-not-found',
       );
     }
 
     final userModel = UserModel.fromFirestore(doc);
-    debugPrint('=== LOGIN ROLE: ${userModel.role.name} ===');
     return userModel;
   } on FirebaseAuthException catch (e) {
     throw AppException.fromFirebase(e);

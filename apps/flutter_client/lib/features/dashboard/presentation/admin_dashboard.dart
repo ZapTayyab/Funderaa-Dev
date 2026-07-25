@@ -9,24 +9,21 @@ import '../../../core/routing/route_names.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../shared/widgets/loading_indicator.dart';
 import '../../../shared/widgets/premium_card.dart';
+import '../../investments/domain/payment_notifier.dart';
 
 class AdminDashboard extends ConsumerStatefulWidget {
   const AdminDashboard({super.key});
 
   @override
-  ConsumerState<AdminDashboard> createState() =>
-      _AdminDashboardState();
+  ConsumerState<AdminDashboard> createState() => _AdminDashboardState();
 }
 
-class _AdminDashboardState
-    extends ConsumerState<AdminDashboard> {
+class _AdminDashboardState extends ConsumerState<AdminDashboard> {
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref
-          .read(adminNotifierProvider.notifier)
-          .loadMetrics();
+      ref.read(adminNotifierProvider.notifier).loadMetrics();
     });
   }
 
@@ -34,8 +31,7 @@ class _AdminDashboardState
   Widget build(BuildContext context) {
     final user = ref.watch(authNotifierProvider).user!;
     final adminState = ref.watch(adminNotifierProvider);
-    final pendingAsync =
-        ref.watch(pendingStartupsAdminProvider);
+    final pendingAsync = ref.watch(pendingStartupsAdminProvider);
 
     return Scaffold(
       backgroundColor: AppTheme.background,
@@ -63,7 +59,7 @@ class _AdminDashboardState
                   Container(
                     width: 40,
                     height: 40,
-                    decoration: BoxDecoration(
+                    decoration: const BoxDecoration(
                       gradient: AppTheme.blockchainGradient,
                       shape: BoxShape.circle,
                     ),
@@ -76,8 +72,7 @@ class _AdminDashboardState
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
-                      crossAxisAlignment:
-                          CrossAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const Text(
                           'Admin Panel',
@@ -99,15 +94,13 @@ class _AdminDashboardState
                   ),
                   const SearchIconButton(),
                   GestureDetector(
-                    onTap: () =>
-                        context.push(RouteNames.profile),
+                    onTap: () => context.push(RouteNames.profile),
                     child: Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
                         color: AppTheme.surfaceVariant,
                         shape: BoxShape.circle,
-                        border:
-                            Border.all(color: AppTheme.border),
+                        border: Border.all(color: AppTheme.border),
                       ),
                       child: const Icon(
                         Icons.person_outline,
@@ -143,9 +136,7 @@ class _AdminDashboardState
                               children: [
                                 _MetricCard(
                                   label: 'Total Users',
-                                  value: adminState
-                                          .metrics?[
-                                              'totalUsers']
+                                  value: adminState.metrics?['totalUsers']
                                           ?.toString() ??
                                       '—',
                                   icon: Icons.people_outline,
@@ -155,15 +146,11 @@ class _AdminDashboardState
                                 const SizedBox(width: 10),
                                 _MetricCard(
                                   label: 'Startups',
-                                  value: adminState
-                                          .metrics?[
-                                              'totalStartups']
+                                  value: adminState.metrics?['totalStartups']
                                           ?.toString() ??
                                       '—',
-                                  icon: Icons
-                                      .business_outlined,
-                                  color: const Color(
-                                      0xFF7B2FBE),
+                                  icon: Icons.business_outlined,
+                                  color: const Color(0xFF7B2FBE),
                                   bg: const Color(0xFFF3E8FF),
                                 ),
                               ],
@@ -173,12 +160,9 @@ class _AdminDashboardState
                               children: [
                                 _MetricCard(
                                   label: 'Total Raised',
-                                  value: AppFormatters
-                                      .currencyCompact(
-                                    (adminState.metrics?[
-                                                'totalRaised']
-                                            as num?)
-                                        ?.toDouble() ??
+                                  value: AppFormatters.currencyCompact(
+                                    (adminState.metrics?['totalRaised'] as num?)
+                                            ?.toDouble() ??
                                         0,
                                   ),
                                   icon: Icons.trending_up,
@@ -188,13 +172,10 @@ class _AdminDashboardState
                                 const SizedBox(width: 10),
                                 _MetricCard(
                                   label: 'Pending Review',
-                                  value: adminState
-                                          .metrics?[
-                                              'pendingStartups']
+                                  value: adminState.metrics?['pendingStartups']
                                           ?.toString() ??
                                       '—',
-                                  icon: Icons
-                                      .hourglass_empty,
+                                  icon: Icons.hourglass_empty,
                                   color: AppTheme.warning,
                                   bg: AppTheme.warningLight,
                                 ),
@@ -210,8 +191,7 @@ class _AdminDashboardState
           // ── Pending approvals shortcut ────────────────────
           SliverToBoxAdapter(
             child: Padding(
-              padding:
-                  const EdgeInsets.fromLTRB(20, 0, 20, 20),
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -221,8 +201,7 @@ class _AdminDashboardState
                   ),
                   const SizedBox(height: 12),
                   pendingAsync.when(
-                    loading: () =>
-                        const Center(child: LoadingIndicator()),
+                    loading: () => const Center(child: LoadingIndicator()),
                     error: (e, _) => Text('Error: $e'),
                     data: (list) => list.isEmpty
                         ? Container(
@@ -246,8 +225,7 @@ class _AdminDashboardState
                                   'All caught up! No pending reviews.',
                                   style: TextStyle(
                                     color: AppTheme.success,
-                                    fontWeight:
-                                        FontWeight.w600,
+                                    fontWeight: FontWeight.w600,
                                   ),
                                 ),
                               ],
@@ -262,7 +240,7 @@ class _AdminDashboardState
                                 Container(
                                   width: 36,
                                   height: 36,
-                                  decoration: BoxDecoration(
+                                  decoration: const BoxDecoration(
                                     color: AppTheme.warning,
                                     shape: BoxShape.circle,
                                   ),
@@ -280,7 +258,8 @@ class _AdminDashboardState
                                 const SizedBox(width: 12),
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Text(
                                         '${list.length} startup${list.length == 1 ? '' : 's'} awaiting review',
@@ -305,10 +284,63 @@ class _AdminDashboardState
                           ),
                   ),
                   const SizedBox(height: 12),
+
+                  // ── Payment Verification Badge ──────────────
+                  ref.watch(pendingSubmissionsProvider).when(
+                        data: (count) => count > 0
+                            ? PremiumCard(
+                                onTap: () => context.push('/admin/payments'),
+                                accentColor: AppTheme.error,
+                                padding: const EdgeInsets.all(20),
+                                margin: const EdgeInsets.only(bottom: 12),
+                                child: Row(
+                                  children: [
+                                    Container(
+                                      width: 36,
+                                      height: 36,
+                                      decoration: const BoxDecoration(
+                                          color: AppTheme.error,
+                                          shape: BoxShape.circle),
+                                      child: Center(
+                                        child: Text(count.toString(),
+                                            style: AppTheme.numeric.copyWith(
+                                                color: Colors.white,
+                                                fontWeight: FontWeight.w800,
+                                                fontSize: 14)),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    const Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text('Payment verifications pending',
+                                              style: TextStyle(
+                                                  color: Color(0xFF7F1D1D),
+                                                  fontWeight: FontWeight.w700,
+                                                  fontSize: 14)),
+                                          Text(
+                                              'Review manual bank/wallet transfers',
+                                              style: TextStyle(
+                                                  color: Color(0xFF991B1B),
+                                                  fontSize: 12)),
+                                        ],
+                                      ),
+                                    ),
+                                    const Icon(Icons.chevron_right,
+                                        color: AppTheme.error),
+                                  ],
+                                ),
+                              )
+                            : const SizedBox.shrink(),
+                        loading: () => const SizedBox.shrink(),
+                        error: (_, __) => const SizedBox.shrink(),
+                      ),
+
                   // Go to admin panel button
                   GestureDetector(
-                    onTap: () =>
-                        context.push(RouteNames.adminPanel),
+                    onTap: () => context.push(RouteNames.adminPanel),
                     child: Container(
                       width: double.infinity,
                       padding: const EdgeInsets.all(18),
@@ -316,11 +348,11 @@ class _AdminDashboardState
                         color: AppTheme.surface,
                         borderRadius: BorderRadius.circular(20),
                         boxShadow: AppTheme.softShadow,
-                        border: Border.all(color: AppTheme.primary.withOpacity(0.3)),
+                        border: Border.all(
+                            color: AppTheme.primary.withOpacity(0.3)),
                       ),
                       child: const Row(
-                        mainAxisAlignment:
-                            MainAxisAlignment.center,
+                        mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Icon(
                             Icons.admin_panel_settings,

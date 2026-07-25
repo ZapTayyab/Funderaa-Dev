@@ -8,6 +8,8 @@ import '../../../core/routing/route_names.dart';
 import '../../../shared/enums/startup_status.dart';
 import '../../../shared/models/startup_model.dart';
 import '../../../shared/widgets/loading_indicator.dart';
+import '../../../shared/widgets/error_view.dart';
+import '../../../shared/widgets/venture_card.dart';
 
 /// Dedicated "My Startups" tab screen for the Founder bottom nav.
 class MyStartupsScreen extends ConsumerWidget {
@@ -38,27 +40,31 @@ class MyStartupsScreen extends ConsumerWidget {
       ),
       body: startupsAsync.when(
         loading: () => const Center(child: LoadingIndicator()),
-        error: (e, _) => Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.error_outline,
-                  color: AppTheme.error, size: 40),
-              const SizedBox(height: 12),
-              Text('Error: $e',
-                  style: const TextStyle(
-                      color: AppTheme.textMuted, fontSize: 13)),
-            ],
+        error: (e, st) => Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: ErrorView(
+              message: e.toString(),
+              onRetry: () => ref.invalidate(founderStartupsProvider(user.uid)),
+            ),
           ),
         ),
         data: (startups) {
           final list = startups.cast<StartupModel>();
           if (list.isEmpty) return _buildEmpty(context);
-          return ListView.separated(
-            padding: const EdgeInsets.all(20),
-            itemCount: list.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 10),
-            itemBuilder: (_, i) => _StartupCard(startup: list[i]),
+          return RefreshIndicator(
+            onRefresh: () async {
+              ref.invalidate(founderStartupsProvider(user.uid));
+              await Future.delayed(const Duration(milliseconds: 500));
+            },
+            color: AppTheme.primary,
+            child: ListView.separated(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.all(20),
+              itemCount: list.length,
+              separatorBuilder: (_, __) => const SizedBox(height: 10),
+              itemBuilder: (_, i) => _StartupCard(startup: list[i]),
+            ),
           );
         },
       ),
@@ -75,7 +81,7 @@ class MyStartupsScreen extends ConsumerWidget {
             Container(
               width: 80,
               height: 80,
-              decoration: BoxDecoration(
+              decoration: const BoxDecoration(
                 color: AppTheme.primaryLight,
                 shape: BoxShape.circle,
               ),
@@ -181,6 +187,10 @@ class _StartupCard extends StatelessWidget {
                         fontSize: 12,
                       ),
                     ),
+                    if (startup.isSpecialCategory) ...[
+                      const SizedBox(height: 6),
+                      const SpecialCategoryBadge(),
+                    ],
                   ],
                 ),
               ),

@@ -16,50 +16,50 @@ class FunctionsService {
   }
 
   static Future<Map<String, dynamic>> call(
-  String functionName, {
-  Map<String, dynamic>? data,
-}) async {
-  try {
-    final user = FirebaseAuth.instance.currentUser;
-    if (user == null) {
-      throw AppException(
-        message: 'Please log in to continue.',
-        code: 'unauthenticated',
+    String functionName, {
+    Map<String, dynamic>? data,
+  }) async {
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user == null) {
+        throw const AppException(
+          message: 'Please log in to continue.',
+          code: 'unauthenticated',
+        );
+      }
+
+      await user.getIdToken(true);
+
+      final callable = _functions.httpsCallable(
+        functionName,
+        options: HttpsCallableOptions(
+          timeout: const Duration(seconds: 30),
+        ),
       );
+
+      final result = await callable.call(data ?? {});
+      return Map<String, dynamic>.from(result.data as Map);
+    } on FirebaseFunctionsException catch (e) {
+      // Log full details for debugging
+      ErrorHandler.log(
+        'Function $functionName failed — code: ${e.code} message: ${e.message} details: ${e.details}',
+      );
+      throw AppException(
+        message: e.message ?? 'Function call failed',
+        code: e.code,
+        originalError: e,
+      );
+    } on AppException {
+      rethrow;
+    } catch (e, stack) {
+      ErrorHandler.log(
+        'Function $functionName unexpected error: $e',
+        error: e,
+        stackTrace: stack,
+      );
+      throw AppException.unknown();
     }
-
-    await user.getIdToken(true);
-
-    final callable = _functions.httpsCallable(
-      functionName,
-      options: HttpsCallableOptions(
-        timeout: const Duration(seconds: 30),
-      ),
-    );
-
-    final result = await callable.call(data ?? {});
-    return Map<String, dynamic>.from(result.data as Map);
-  } on FirebaseFunctionsException catch (e) {
-    // Log full details for debugging
-    ErrorHandler.log(
-      'Function $functionName failed — code: ${e.code} message: ${e.message} details: ${e.details}',
-    );
-    throw AppException(
-      message: e.message ?? 'Function call failed',
-      code: e.code,
-      originalError: e,
-    );
-  } on AppException {
-    rethrow;
-  } catch (e, stack) {
-    ErrorHandler.log(
-      'Function $functionName unexpected error: $e',
-      error: e,
-      stackTrace: stack,
-    );
-    throw AppException.unknown();
   }
-}
 
   // Named callable functions
   static Future<Map<String, dynamic>> createStartup(
@@ -80,4 +80,7 @@ class FunctionsService {
 
   static Future<Map<String, dynamic>> getPlatformMetrics() =>
       call('getPlatformMetrics');
+
+  static Future<Map<String, dynamic>> getRoundInvestors(String roundId) =>
+      call('getRoundInvestors', data: {'roundId': roundId});
 }

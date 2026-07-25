@@ -1,9 +1,11 @@
+import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/startup_repository.dart';
 import '../../funding_rounds/data/round_repository.dart';
 import '../../../shared/models/startup_model.dart';
 import '../../../shared/models/funding_round_model.dart';
 import '../../auth/domain/auth_notifier.dart';
+import '../../../services/storage_service.dart';
 
 final startupRepositoryProvider =
     Provider<StartupRepository>((ref) => StartupRepository());
@@ -94,6 +96,23 @@ class StartupFormNotifier extends StateNotifier<StartupFormState> {
     try {
       await _repo.updateStartup(startupId, data);
       state = state.copyWith(isLoading: false, success: true);
+    } catch (e) {
+      state = state.copyWith(isLoading: false, error: e.toString());
+      rethrow;
+    }
+  }
+
+  Future<void> uploadDocument(String startupId, String fieldName, String fileName, Uint8List bytes, String? contentType) async {
+    state = state.copyWith(isLoading: true, error: null);
+    try {
+      final url = await StorageService.uploadStartupDocument(
+        startupId: startupId,
+        fileName: fileName,
+        bytes: bytes,
+        contentType: contentType,
+      );
+      await _repo.uploadDocument(startupId, fieldName, url);
+      state = state.copyWith(isLoading: false);
     } catch (e) {
       state = state.copyWith(isLoading: false, error: e.toString());
       rethrow;

@@ -44,20 +44,20 @@ class ShimmerCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppTheme.border.withOpacity(0.5)),
       ),
-      child: Column(
+      child: const Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const ShimmerContainer(width: 120, height: 18),
-              const ShimmerContainer(width: 60, height: 18, borderRadius: 999),
+              ShimmerContainer(width: 120, height: 18),
+              ShimmerContainer(width: 60, height: 18, borderRadius: 999),
             ],
           ),
-          const SizedBox(height: 12),
-          const ShimmerContainer(width: 200, height: 14),
-          const SizedBox(height: 8),
-          const ShimmerContainer(width: 150, height: 12),
+          SizedBox(height: 12),
+          ShimmerContainer(width: 200, height: 14),
+          SizedBox(height: 8),
+          ShimmerContainer(width: 150, height: 12),
         ],
       ),
     );
@@ -77,6 +77,24 @@ class ShimmerVitals extends StatelessWidget {
       mainAxisSpacing: 10,
       crossAxisSpacing: 10,
       children: List.generate(4, (_) => const ShimmerContainer(width: double.infinity, height: 60, borderRadius: 12)),
+    );
+  }
+}
+
+class ShimmerList extends StatelessWidget {
+  final int itemCount;
+  final EdgeInsets padding;
+  const ShimmerList({super.key, this.itemCount = 3, this.padding = EdgeInsets.zero});
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView.separated(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      padding: padding,
+      itemCount: itemCount,
+      separatorBuilder: (_, __) => const SizedBox(height: 12),
+      itemBuilder: (_, __) => const ShimmerCard(),
     );
   }
 }

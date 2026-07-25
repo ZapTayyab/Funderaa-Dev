@@ -13,7 +13,8 @@ import '../../../shared/widgets/error_view.dart';
 import '../../../shared/widgets/loading_indicator.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../../../shared/widgets/shimmer_loading.dart';
-import '../../../core/theme/app_theme.dart';
+
+import '../../investments/domain/payment_notifier.dart';
 
 class RoundDetailScreen extends ConsumerWidget {
   final String startupId;
@@ -37,9 +38,11 @@ class RoundDetailScreen extends ConsumerWidget {
         if (round == null) {
           return const Scaffold(body: ErrorView(message: 'Round not found'));
         }
-        final r = round as FundingRoundModel;
+        final r = round;
         final isInvestor = user?.role == UserRole.investor;
+        final isAdmin = user?.role == UserRole.admin;
         final canInvest = isInvestor && r.isOpen;
+        final canRelease = isAdmin && r.status.name == 'closed' && r.settlementStatus != 'released';
 
         return Scaffold(
           appBar: AppBar(
@@ -82,6 +85,66 @@ class RoundDetailScreen extends ConsumerWidget {
                     onPressed: () => context.push(
                         '/startups/$startupId/rounds/$roundId/invest'),
                   ),
+                if (canRelease)
+                  Padding(
+                    padding: const EdgeInsets.only(top: AppSizes.md),
+                    child: AppButton(
+                      label: 'Release Funds to Startup',
+                      variant: AppButtonVariant.primary,
+                      onPressed: () async {
+                        final confirmed = await showDialog<bool>(
+                          context: context,
+                          builder: (ctx) => AlertDialog(
+                            backgroundColor: const Color(0xFF111827),
+                            title: const Text('Release Funds?', style: TextStyle(color: Colors.white)),
+                            content: Text(
+                              'This will release total ${AppFormatters.currencyCompact(r.raisedAmount)} to the startup. This action is irreversible and will be logged on the blockchain.',
+                              style: const TextStyle(color: Colors.white70),
+                            ),
+                            actions: [
+                              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+                              TextButton(
+                                onPressed: () => Navigator.pop(ctx, true),
+                                style: TextButton.styleFrom(foregroundColor: Colors.green),
+                                child: const Text('Release Funds'),
+                              ),
+                            ],
+                          ),
+                        );
+
+                        if (confirmed == true) {
+                          try {
+                            await ref.read(paymentRepositoryProvider).releaseFundsToStartup(r.id);
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text('Funds released successfully!')),
+                              );
+                            }
+                          } catch (e) {
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
+                              );
+                            }
+                          }
+                        }
+                      },
+                    ),
+                  ),
+                if (isAdmin && r.settlementStatus == 'released')
+                   Container(
+                     width: double.infinity,
+                     padding: const EdgeInsets.all(16),
+                     margin: const EdgeInsets.only(top: 16),
+                     decoration: BoxDecoration(color: Colors.green.withOpacity(0.1), borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.green.withOpacity(0.3))),
+                     child: const Row(
+                       children: [
+                         Icon(Icons.check_circle, color: Colors.green),
+                         SizedBox(width: 12),
+                         Text('Funds have been released to startup', style: TextStyle(color: Colors.green, fontWeight: FontWeight.bold)),
+                       ],
+                     ),
+                   ),
               ],
             ),
           ),

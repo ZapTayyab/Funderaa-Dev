@@ -1,4 +1,4 @@
-import * as functions from "firebase-functions";
+import * as functions from "firebase-functions/v1";
 import * as admin from "firebase-admin";
 import { v4 as uuidv4 } from "uuid";
 import {
@@ -55,17 +55,35 @@ export const createFundingRound = functions.https.onCall(
       targetAmount: input.targetAmount,
       raisedAmount: 0,
       minInvestment: input.minInvestment,
-      status: "open",
+      status: "draft",
+      currency: "usd",
+      settlementStatus: "unreleased",
+      releasedAt: null,
+      refundedAt: null,
+      platformSuccessFeeAmount: 0,
+      investorProcessingFeeAmount: 0,
+      founderNetPayoutAmount: 0,
       deadline: admin.firestore.Timestamp.fromDate(deadline),
       investorCount: 0,
       createdAt: FieldValue.serverTimestamp(),
       updatedAt: FieldValue.serverTimestamp(),
     });
 
+    // Create notification for admins
+    await db.collection("notifications").add({
+      userId: "admin_broadcast",
+      type: "new_funding_round",
+      title: "New Funding Round Draft",
+      message: `A new funding round "${input.title}" has been created for ${startup.name} and is awaiting approval.`,
+      data: { roundId, startupId: input.startupId },
+      read: false,
+      createdAt: FieldValue.serverTimestamp(),
+    });
+
     functions.logger.info(
-      `Funding round ${roundId} created for startup ${input.startupId}`
+      `Funding round ${roundId} created for startup ${input.startupId} in draft status`
     );
 
-    return success({ roundId }, "Funding round created successfully");
+    return success({ roundId }, "Funding round submitted for admin approval");
   }
 );

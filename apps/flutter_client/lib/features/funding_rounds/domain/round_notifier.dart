@@ -2,7 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/round_repository.dart';
 import '../../../shared/models/funding_round_model.dart';
 import '../../auth/domain/auth_notifier.dart';
-import '../../startups/domain/startup_notifier.dart';
 
 final openRoundsProvider =
     StreamProvider<List<FundingRoundModel>>((ref) {

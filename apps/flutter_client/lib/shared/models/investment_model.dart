@@ -14,6 +14,21 @@ class InvestmentModel {
   final InvestmentStatus status;
   final DateTime createdAt;
   final String? startupLogoUrl;
+  final String? paymentSubmissionId;
+  final String?
+      paymentStatus; // 'awaiting_transfer' | 'under_review' | 'approved' | 'rejected' | 'released'
+  final String? escrowStatus; // 'pending' | 'held' | 'released' | 'refunded'
+  final String? blockchainTxHash;
+  final double? ownershipPercent;
+  final int? ownershipBasisPoints;
+  final String?
+      distributionStatus; // 'pending' | 'distributed' | 'recorded_on_chain'
+  final String? distributionTxHash;
+  final DateTime? distributionRecordedAt;
+  final double? profitAmountUsd;
+  final String? distributionPayoutMethod;
+  final String? distributionPayoutReference;
+  final double? companyValuationAtDistribution;
 
   const InvestmentModel({
     required this.id,
@@ -27,6 +42,19 @@ class InvestmentModel {
     required this.status,
     required this.createdAt,
     this.startupLogoUrl,
+    this.paymentSubmissionId,
+    this.paymentStatus,
+    this.escrowStatus,
+    this.blockchainTxHash,
+    this.ownershipPercent,
+    this.ownershipBasisPoints,
+    this.distributionStatus,
+    this.distributionTxHash,
+    this.distributionRecordedAt,
+    this.profitAmountUsd,
+    this.distributionPayoutMethod,
+    this.distributionPayoutReference,
+    this.companyValuationAtDistribution,
   });
 
   factory InvestmentModel.fromFirestore(DocumentSnapshot doc) {
@@ -43,6 +71,22 @@ class InvestmentModel {
       status: _statusFromString(data['status'] as String?),
       createdAt: (data['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
       startupLogoUrl: data['startupLogoUrl'] as String?,
+      paymentSubmissionId: data['paymentSubmissionId'] as String?,
+      paymentStatus: data['paymentStatus'] as String?,
+      escrowStatus: data['escrowStatus'] as String?,
+      blockchainTxHash: data['blockchainTxHash'] as String?,
+      ownershipPercent: (data['ownershipPercent'] as num?)?.toDouble(),
+      ownershipBasisPoints: data['ownershipBasisPoints'] as int?,
+      distributionStatus: data['distributionStatus'] as String?,
+      distributionTxHash: data['distributionTxHash'] as String?,
+      distributionRecordedAt:
+          (data['distributionRecordedAt'] as Timestamp?)?.toDate(),
+      profitAmountUsd: (data['profitAmountUsd'] as num?)?.toDouble(),
+      distributionPayoutMethod: data['distributionPayoutMethod'] as String?,
+      distributionPayoutReference:
+          data['distributionPayoutReference'] as String?,
+      companyValuationAtDistribution:
+          (data['companyValuationAtDistribution'] as num?)?.toDouble(),
     );
   }
 
@@ -65,5 +109,21 @@ class InvestmentModel {
         'status': status.name,
         'createdAt': Timestamp.fromDate(createdAt),
         if (startupLogoUrl != null) 'startupLogoUrl': startupLogoUrl,
+        if (ownershipPercent != null) 'ownershipPercent': ownershipPercent,
+        if (ownershipBasisPoints != null)
+          'ownershipBasisPoints': ownershipBasisPoints,
+        if (distributionStatus != null)
+          'distributionStatus': distributionStatus,
+        if (distributionTxHash != null)
+          'distributionTxHash': distributionTxHash,
+        if (distributionRecordedAt != null)
+          'distributionRecordedAt': Timestamp.fromDate(distributionRecordedAt!),
+        if (profitAmountUsd != null) 'profitAmountUsd': profitAmountUsd,
+        if (distributionPayoutMethod != null)
+          'distributionPayoutMethod': distributionPayoutMethod,
+        if (distributionPayoutReference != null)
+          'distributionPayoutReference': distributionPayoutReference,
+        if (companyValuationAtDistribution != null)
+          'companyValuationAtDistribution': companyValuationAtDistribution,
       };
 }

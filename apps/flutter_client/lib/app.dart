@@ -6,8 +6,8 @@ import 'core/constants/app_strings.dart';
 import 'shared/widgets/global_search_overlay.dart';
 import 'package:flutter/services.dart';
 
-class VentureLinkApp extends ConsumerWidget {
-  const VentureLinkApp({super.key});
+class FunderaaApp extends ConsumerWidget {
+  const FunderaaApp({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

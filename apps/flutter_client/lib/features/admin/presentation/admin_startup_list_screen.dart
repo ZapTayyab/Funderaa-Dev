@@ -10,9 +10,9 @@ import '../../../shared/enums/startup_status.dart';
 import '../../../shared/models/startup_model.dart';
 import '../../../shared/widgets/empty_state_view.dart';
 import '../../../shared/widgets/error_view.dart';
-import '../../../shared/widgets/loading_indicator.dart';
 import '../../../shared/widgets/premium_card.dart';
 import '../../../shared/widgets/shimmer_loading.dart';
+import '../../../shared/widgets/fdr_badge.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 
 class AdminStartupListScreen extends ConsumerStatefulWidget {
@@ -23,8 +23,7 @@ class AdminStartupListScreen extends ConsumerStatefulWidget {
       _AdminStartupListScreenState();
 }
 
-class _AdminStartupListScreenState
-    extends ConsumerState<AdminStartupListScreen>
+class _AdminStartupListScreenState extends ConsumerState<AdminStartupListScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
 
@@ -61,7 +60,50 @@ class _AdminStartupListScreenState
       body: Column(
         children: [
           if (metricsState.metrics != null)
-            _MetricsBanner(metrics: metricsState.metrics!),
+            _MetricsBanner(
+              metrics: metricsState.metrics!,
+              isProcessing: metricsState.isActing,
+              onSweep: () async {
+                final confirm = await showDialog<bool>(
+                  context: context,
+                  builder: (ctx) => AlertDialog(
+                    title: const Text('Close fully funded rounds?'),
+                    content: const Text(
+                      'This will close any open round where raised >= target. This is a one-time sweep.',
+                    ),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.of(ctx).pop(false),
+                        child: const Text('Cancel'),
+                      ),
+                      ElevatedButton(
+                        onPressed: () => Navigator.of(ctx).pop(true),
+                        child: const Text('Run Sweep'),
+                      ),
+                    ],
+                  ),
+                );
+
+                if (confirm != true) return;
+
+                try {
+                  final count = await ref
+                      .read(adminNotifierProvider.notifier)
+                      .closeFullyFundedRounds();
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('Closed $count round(s).')),
+                    );
+                  }
+                } catch (e) {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('Sweep failed: $e')),
+                    );
+                  }
+                }
+              },
+            ),
           Expanded(
             child: TabBarView(
               controller: _tabController,
@@ -79,25 +121,63 @@ class _AdminStartupListScreenState
 
 class _MetricsBanner extends StatelessWidget {
   final Map<String, dynamic> metrics;
-  const _MetricsBanner({required this.metrics});
+  final VoidCallback onSweep;
+  final bool isProcessing;
+
+  const _MetricsBanner({
+    required this.metrics,
+    required this.onSweep,
+    required this.isProcessing,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: BoxDecoration(
+      decoration: const BoxDecoration(
         gradient: AppTheme.blockchainGradient,
-        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(bottom: Radius.circular(20)),
       ),
-      padding: const EdgeInsets.symmetric(vertical: 20, horizontal: AppSizes.md),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+      padding:
+          const EdgeInsets.symmetric(vertical: 20, horizontal: AppSizes.md),
+      child: Column(
         children: [
-          _Metric('Startups', metrics['totalStartups']?.toString() ?? '-'),
-          _Metric('Investors', metrics['totalInvestors']?.toString() ?? '-'),
-          _Metric(
-              'Raised',
-              AppFormatters.currencyCompact(
-                  (metrics['totalRaised'] as num?)?.toDouble() ?? 0)),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              _Metric('Startups', metrics['totalStartups']?.toString() ?? '-'),
+              _Metric(
+                  'Investors', metrics['totalInvestors']?.toString() ?? '-'),
+              _Metric(
+                  'Raised',
+                  AppFormatters.currencyCompact(
+                      (metrics['totalRaised'] as num?)?.toDouble() ?? 0)),
+            ],
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: isProcessing ? null : onSweep,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.white,
+                foregroundColor: AppTheme.primary,
+              ),
+              icon: isProcessing
+                  ? const SizedBox(
+                      width: 14,
+                      height: 14,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: AppTheme.primary,
+                      ),
+                    )
+                  : const Icon(Icons.auto_fix_high_rounded, size: 16),
+              label: Text(
+                isProcessing ? 'Sweeping...' : 'Close 100% Rounds',
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -152,11 +232,20 @@ class _PendingStartupsList extends ConsumerWidget {
             icon: Icons.check_circle_outline,
           );
         }
-        return ListView.separated(
-          padding: const EdgeInsets.all(AppSizes.md),
-          itemCount: startups.length,
-          separatorBuilder: (_, __) => const SizedBox(height: AppSizes.sm),
-          itemBuilder: (_, i) => _AdminStartupCard(startup: startups[i]),
+        return RefreshIndicator(
+          onRefresh: () async {
+            ref.invalidate(pendingStartupsAdminProvider);
+            ref.read(adminNotifierProvider.notifier).loadMetrics();
+            await Future.delayed(const Duration(milliseconds: 500));
+          },
+          color: AppTheme.primary,
+          child: ListView.separated(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.all(AppSizes.md),
+            itemCount: startups.length,
+            separatorBuilder: (_, __) => const SizedBox(height: AppSizes.sm),
+            itemBuilder: (_, i) => _AdminStartupCard(startup: startups[i]),
+          ),
         );
       },
     );
@@ -184,11 +273,20 @@ class _AllStartupsList extends ConsumerWidget {
             icon: Icons.business_outlined,
           );
         }
-        return ListView.separated(
-          padding: const EdgeInsets.all(AppSizes.md),
-          itemCount: startups.length,
-          separatorBuilder: (_, __) => const SizedBox(height: AppSizes.sm),
-          itemBuilder: (_, i) => _AdminStartupCard(startup: startups[i]),
+        return RefreshIndicator(
+          onRefresh: () async {
+            ref.invalidate(allStartupsAdminProvider);
+            ref.read(adminNotifierProvider.notifier).loadMetrics();
+            await Future.delayed(const Duration(milliseconds: 500));
+          },
+          color: AppTheme.primary,
+          child: ListView.separated(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.all(AppSizes.md),
+            itemCount: startups.length,
+            separatorBuilder: (_, __) => const SizedBox(height: AppSizes.sm),
+            itemBuilder: (_, i) => _AdminStartupCard(startup: startups[i]),
+          ),
         );
       },
     );
@@ -202,9 +300,14 @@ class _AdminStartupCard extends StatelessWidget {
   Color get _statusColor => switch (startup.status) {
         StartupStatus.approved => AppTheme.success,
         StartupStatus.rejected => AppTheme.error,
-        StartupStatus.pending => AppTheme.warning,
-        _ => AppTheme.textMuted,
+        StartupStatus.conditionallyApproved => Colors.orange,
+        StartupStatus.underReview => Colors.blue,
+        _ => AppTheme.warning,
       };
+
+  Color get _riskColor => startup.riskScore >= 3
+      ? AppTheme.error
+      : (startup.riskScore >= 1 ? AppTheme.warning : AppTheme.success);
 
   @override
   Widget build(BuildContext context) {
@@ -218,8 +321,8 @@ class _AdminStartupCard extends StatelessWidget {
           Hero(
             tag: 'startup_logo_${startup.id}',
             child: Container(
-              width: 40,
-              height: 40,
+              width: 44,
+              height: 44,
               margin: const EdgeInsets.only(right: 12),
               decoration: BoxDecoration(
                 color: _statusColor.withOpacity(0.1),
@@ -231,74 +334,80 @@ class _AdminStartupCard extends StatelessWidget {
                       child: CachedNetworkImage(
                         imageUrl: startup.logoUrl!,
                         fit: BoxFit.cover,
-                        placeholder: (context, url) =>
-                            const ShimmerContainer(width: 40, height: 40),
-                        errorWidget: (context, url, error) => Icon(
-                          Icons.rocket_launch_rounded,
-                          color: _statusColor,
-                          size: 20,
-                        ),
                       ),
                     )
-                  : Icon(
-                      Icons.rocket_launch_rounded,
-                      color: _statusColor,
-                      size: 20,
-                    ),
+                  : Icon(Icons.rocket_launch_rounded,
+                      color: _statusColor, size: 22),
             ),
           ),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Hero(
-                  tag: 'startup_name_${startup.id}',
-                  child: Material(
-                    color: Colors.transparent,
-                    child: Text(
-                      startup.name,
-                      style: const TextStyle(
-                        color: AppTheme.textPrimary,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 14,
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          FDRBadge(startupNumber: startup.startupNumber),
+                          const SizedBox(height: 4),
+                          Text(
+                            startup.name,
+                            style: const TextStyle(
+                                color: AppTheme.textPrimary,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 15),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
                       ),
                     ),
-                  ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: _riskColor.withOpacity(0.1),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Text(
+                        'RISK ${startup.riskScore}',
+                        style: TextStyle(
+                            fontSize: 9,
+                            fontWeight: FontWeight.w900,
+                            color: _riskColor),
+                      ),
+                    ),
+                  ],
                 ),
-                Text(
-                  startup.industry,
-                  style: const TextStyle(
-                    color: AppTheme.textMuted,
-                    fontSize: 12,
-                  ),
-                ),
+                Text(startup.industry,
+                    style: const TextStyle(
+                        color: AppTheme.textMuted, fontSize: 12)),
                 const SizedBox(height: 4),
                 Text(
-                  'by ${startup.founderName}',
-                  style: const TextStyle(
-                    color: AppTheme.textMuted,
-                    fontSize: 11,
-                    fontStyle: FontStyle.italic,
-                  ),
+                  'by ${startup.founderName} • ${AppFormatters.date(startup.createdAt)}',
+                  style:
+                      const TextStyle(color: AppTheme.textMuted, fontSize: 11),
                 ),
               ],
             ),
           ),
+          const SizedBox(width: 8),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             decoration: BoxDecoration(
               color: _statusColor.withOpacity(0.1),
-              borderRadius: BorderRadius.circular(999),
+              borderRadius: BorderRadius.circular(8),
               border: Border.all(color: _statusColor.withOpacity(0.2)),
             ),
             child: Text(
               startup.status.displayName.toUpperCase(),
               style: TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w800,
-                color: _statusColor,
-                letterSpacing: 0.5,
-              ),
+                  fontSize: 9,
+                  fontWeight: FontWeight.w800,
+                  color: _statusColor),
             ),
           ),
         ],

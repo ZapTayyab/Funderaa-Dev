@@ -1,4 +1,4 @@
-import * as functions from "firebase-functions";
+import * as functions from "firebase-functions/v1";
 import * as admin from "firebase-admin";
 import { v4 as uuidv4 } from "uuid";
 import {
@@ -11,6 +11,7 @@ import {
   success,
 } from "../utils/helpers";
 import { validate, makeInvestmentSchema } from "../utils/validation";
+import { computeMoneyBreakdown } from "../payments/types";
 
 export const makeInvestment = functions.https.onCall(async (data, context) => {
   const uid = requireAuth(context);
@@ -66,6 +67,12 @@ export const makeInvestment = functions.https.onCall(async (data, context) => {
 
     const investmentRef = db.collection("investments").doc(investmentId);
 
+    // Fees are derived server-side to keep settlement logic consistent with the Stripe pipeline.
+    const breakdown = computeMoneyBreakdown({
+      amount: input.amount,
+      currency: "usd",
+    });
+
     tx.set(investmentRef, {
       id: investmentId,
       investorId: uid,
@@ -74,9 +81,20 @@ export const makeInvestment = functions.https.onCall(async (data, context) => {
       startupName: round.startupName as string,
       roundId: input.roundId,
       roundTitle: round.title as string,
-      amount: input.amount,
+      amount: breakdown.principalAmount,
+      currency: breakdown.currency,
+      investorProcessingFeeAmount: breakdown.investorProcessingFeeAmount,
+      platformSuccessFeeAmount: breakdown.platformSuccessFeeAmount,
+      totalChargeAmount: breakdown.totalChargeAmount,
+
+      paymentIntentId: null,
+      paymentStatus: "committed",
+      settlementStatus: "unsettled",
+
       status: "confirmed",
       blockchainTxHash: null,
+      stripePaymentIntentStatus: "mock_succeeded",
+      committedAt: FieldValue.serverTimestamp(),
       createdAt: FieldValue.serverTimestamp(),
     });
 

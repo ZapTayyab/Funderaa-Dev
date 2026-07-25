@@ -1,5 +1,4 @@
 import 'dart:ui';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -58,14 +57,11 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
   }
 
   void _selectRole(UserRole role) {
-    debugPrint('=== ROLE SELECTED: ${role.name} ===');
     setState(() => _selectedRole = role);
   }
 
   Future<void> _register() async {
     if (!_formKey.currentState!.validate()) return;
-
-    debugPrint('=== REGISTERING WITH ROLE: ${_selectedRole.name} ===');
 
     setState(() => _isLoading = true);
     try {
@@ -92,21 +88,23 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Container(
-        decoration:
-            const BoxDecoration(gradient: AppTheme.splashGradient),
-        child: SafeArea(
-          child: FadeTransition(
-            opacity: _fadeAnim,
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(AppSizes.lg),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(
-                    maxWidth: AppSizes.maxFormWidth),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const SizedBox(height: AppSizes.sm),
+      body: GestureDetector(
+        onTap: () => FocusScope.of(context).unfocus(),
+        behavior: HitTestBehavior.opaque,
+        child: Container(
+          decoration: const BoxDecoration(gradient: AppTheme.splashGradient),
+          child: SafeArea(
+            child: FadeTransition(
+              opacity: _fadeAnim,
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(AppSizes.lg),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                      maxWidth: AppSizes.maxFormWidth),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SizedBox(height: AppSizes.sm),
 
                     // Back button
                     GestureDetector(
@@ -600,7 +598,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
                     ),
 
                     const SizedBox(height: AppSizes.xl),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),

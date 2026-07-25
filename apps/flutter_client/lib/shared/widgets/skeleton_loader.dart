@@ -50,7 +50,7 @@ class _SkeletonLoaderState extends State<SkeletonLoader>
           borderRadius:
               BorderRadius.circular(widget.borderRadius),
           gradient: LinearGradient(
-            colors: [
+            colors: const [
               SemanticColors.surface2,
               SemanticColors.surface3,
               SemanticColors.surface2,

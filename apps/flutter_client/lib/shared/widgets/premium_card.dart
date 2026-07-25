@@ -22,9 +22,12 @@ class PremiumCard extends StatefulWidget {
   State<PremiumCard> createState() => _PremiumCardState();
 }
 
-class _PremiumCardState extends State<PremiumCard> with SingleTickerProviderStateMixin {
+class _PremiumCardState extends State<PremiumCard>
+    with SingleTickerProviderStateMixin {
   late AnimationController _controller;
   late Animation<double> _scaleAnimation;
+  bool _tapLocked = false;
+  static const Duration _tapLockDuration = Duration(milliseconds: 450);
 
   @override
   void initState() {
@@ -52,8 +55,15 @@ class _PremiumCardState extends State<PremiumCard> with SingleTickerProviderStat
   }
 
   void _onTapUp(TapUpDetails details) {
-    if (widget.onTap != null) _controller.reverse();
+    if (widget.onTap == null) return;
+    _controller.reverse();
+    if (_tapLocked) return;
+    _tapLocked = true;
     widget.onTap?.call();
+    Future.delayed(_tapLockDuration, () {
+      if (!mounted) return;
+      _tapLocked = false;
+    });
   }
 
   void _onTapCancel() {

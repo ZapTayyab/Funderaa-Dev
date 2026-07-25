@@ -7,13 +7,12 @@ import '../../startups/domain/startup_notifier.dart';
 import '../../funding_rounds/domain/round_notifier.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/routing/route_names.dart';
-import '../../../core/utils/formatters.dart';
 import '../../../shared/models/startup_model.dart';
 import '../../../shared/models/funding_round_model.dart';
-import '../../../shared/widgets/loading_indicator.dart';
-import '../../../shared/widgets/premium_card.dart';
 import '../../../shared/widgets/shimmer_loading.dart';
+import '../../../shared/widgets/fintech_cards.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 class InvestorDashboard extends ConsumerWidget {
   const InvestorDashboard({super.key});
@@ -25,304 +24,347 @@ class InvestorDashboard extends ConsumerWidget {
     final startupsAsync = ref.watch(approvedStartupsProvider);
 
     return Scaffold(
-      backgroundColor: AppTheme.background,
-      body: CustomScrollView(
-        slivers: [
-          // ── Header ──────────────────────────────────────
-          SliverToBoxAdapter(
-            child: Container(
-              decoration: BoxDecoration(
-                color: AppTheme.surface,
-                borderRadius: const BorderRadius.only(
-                  bottomLeft: Radius.circular(28),
-                  bottomRight: Radius.circular(28),
+      backgroundColor: const Color(0xFFF8F9FA),
+      body: RefreshIndicator(
+        onRefresh: () async {
+          ref.invalidate(openRoundsProvider);
+          ref.invalidate(approvedStartupsProvider);
+          await Future.delayed(const Duration(milliseconds: 500));
+        },
+        displacement: MediaQuery.of(context).padding.top + 20,
+        color: AppTheme.primary,
+        child: CustomScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          slivers: [
+            // ── Header ──────────────────────────────────────
+            SliverToBoxAdapter(
+              child: Container(
+                decoration: const BoxDecoration(
+                  color: Color(0xFFF8F9FA),
                 ),
-                boxShadow: AppTheme.softShadow,
-              ),
-              padding: EdgeInsets.fromLTRB(
-                20,
-                MediaQuery.of(context).padding.top + 20,
-                20,
-                24,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          gradient: AppTheme.primaryGradient,
-                          shape: BoxShape.circle,
-                        ),
-                        child: Center(
-                          child: Text(
-                            user.displayName.isNotEmpty
-                                ? user.displayName[0]
-                                    .toUpperCase()
-                                : 'U',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 16,
-                            ),
+                padding: EdgeInsets.fromLTRB(
+                  20,
+                  MediaQuery.of(context).padding.top + 20,
+                  20,
+                  24,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          width: 40,
+                          height: 40,
+                          decoration: const BoxDecoration(
+                            gradient: AppTheme.primaryGradient,
+                            shape: BoxShape.circle,
                           ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment:
-                              CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Good ${_greeting()},',
+                          child: Center(
+                            child: Text(
+                              user.displayName.isNotEmpty
+                                  ? user.displayName[0].toUpperCase()
+                                  : 'U',
                               style: const TextStyle(
-                                color: AppTheme.textMuted,
-                                fontSize: 12,
-                              ),
-                            ),
-                            Text(
-                              user.displayName,
-                              style: const TextStyle(
-                                color: AppTheme.textPrimary,
-                                fontSize: 17,
+                                color: Colors.white,
                                 fontWeight: FontWeight.w700,
+                                fontSize: 16,
                               ),
                             ),
-                          ],
-                        ),
-                      ),
-                      // My investments
-                      GestureDetector(
-                        onTap: () => context
-                            .push(RouteNames.myInvestments),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 12, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: AppTheme.primaryLight,
-                            borderRadius:
-                                BorderRadius.circular(999),
                           ),
-                          child: Row(
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Icon(
-                                Icons.account_balance_wallet_outlined,
-                                size: 14,
-                                color: AppTheme.primary,
-                              ),
-                              const SizedBox(width: 4),
-                              const Text(
-                                'Portfolio',
-                                style: TextStyle(
-                                  color: AppTheme.primary,
+                              Text(
+                                'Good ${_greeting()},',
+                                style: const TextStyle(
+                                  color: AppTheme.textMuted,
                                   fontSize: 12,
-                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              Text(
+                                user.displayName,
+                                style: const TextStyle(
+                                  color: AppTheme.textPrimary,
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
                             ],
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      const SearchIconButton(),
-                      GestureDetector(
-                        onTap: () =>
-                            context.push(RouteNames.profile),
-                        child: Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: AppTheme.surfaceVariant,
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                                color: AppTheme.border),
-                          ),
-                          child: const Icon(
-                            Icons.person_outline,
-                            size: 18,
-                            color: AppTheme.textSecondary,
+                        // My investments
+                        GestureDetector(
+                          onTap: () => context.push(RouteNames.myInvestments),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: AppTheme.primaryLight,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: const Row(
+                              children: [
+                                Icon(
+                                  Icons.account_balance_wallet_outlined,
+                                  size: 14,
+                                  color: AppTheme.primary,
+                                ),
+                                SizedBox(width: 4),
+                                Text(
+                                  'Portfolio',
+                                  style: TextStyle(
+                                    color: AppTheme.primary,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 20),
-                  // Quick actions
-                  Row(
-                    children: [
-                      _QuickAction(
-                        label: 'Browse\nStartups',
-                        icon: Icons.explore_outlined,
-                        color: AppTheme.primary,
-                        bg: AppTheme.primaryLight,
-                        onTap: () => context
-                            .push(RouteNames.startupList),
-                      ),
-                      const SizedBox(width: 10),
-                      _QuickAction(
-                        label: 'My\nInvestments',
-                        icon: Icons
-                            .account_balance_wallet_outlined,
-                        color: AppTheme.secondary,
-                        bg: AppTheme.secondaryLight,
-                        onTap: () => context
-                            .push(RouteNames.myInvestments),
-                      ),
-                      const SizedBox(width: 10),
-                      _QuickAction(
-                        label: 'Open\nRounds',
-                        icon: Icons.bar_chart_rounded,
-                        color: const Color(0xFFFF8C00),
-                        bg: const Color(0xFFFFF8E1),
-                        onTap: () => context
-                            .push(RouteNames.startupList),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-
-          const SliverToBoxAdapter(child: SizedBox(height: 12)),
-
-          // ── Open rounds section ──────────────────────────
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'OPEN FUNDING ROUNDS',
-                    style: AppTheme.sectionLabel,
-                  ),
-                  GestureDetector(
-                    onTap: () =>
-                        context.push(RouteNames.startupList),
-                    child: const Text(
-                      'See all',
-                      style: TextStyle(
-                        color: AppTheme.primary,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                      ),
+                        const SizedBox(width: 8),
+                        if ((user.walletAddress ?? '').isNotEmpty)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: AppTheme.success.withOpacity(0.1),
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(
+                                  color: AppTheme.success.withOpacity(0.4)),
+                            ),
+                            child: const Row(
+                              children: [
+                                Icon(Icons.verified_rounded,
+                                    size: 12, color: AppTheme.success),
+                                SizedBox(width: 4),
+                                Text(
+                                  'Wallet Connected',
+                                  style: TextStyle(
+                                    color: AppTheme.success,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          )
+                        else
+                          GestureDetector(
+                            onTap: () => context.push(RouteNames.profile),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 6),
+                              decoration: BoxDecoration(
+                                color: AppTheme.warning.withOpacity(0.12),
+                                borderRadius: BorderRadius.circular(999),
+                                border: Border.all(
+                                    color: AppTheme.warning.withOpacity(0.5)),
+                              ),
+                              child: const Row(
+                                children: [
+                                  Icon(Icons.link_rounded,
+                                      size: 12, color: AppTheme.warning),
+                                  SizedBox(width: 4),
+                                  Text(
+                                    'Connect Wallet',
+                                    style: TextStyle(
+                                      color: AppTheme.warning,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        const SizedBox(width: 8),
+                        const SearchIconButton(),
+                        GestureDetector(
+                          onTap: () => context.push(RouteNames.profile),
+                          child: Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: AppTheme.surfaceVariant,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: AppTheme.border),
+                            ),
+                            child: const Icon(
+                              Icons.person_outline,
+                              size: 18,
+                              color: AppTheme.textSecondary,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-
-          SliverPadding(
-            padding:
-                const EdgeInsets.symmetric(horizontal: 20),
-            sliver: openRoundsAsync.when(
-              loading: () => SliverList(
-                delegate: SliverChildBuilderDelegate(
-                  (_, __) => const Padding(
-                    padding: EdgeInsets.only(bottom: 10),
-                    child: ShimmerCard(),
-                  ),
-                  childCount: 3,
-                ),
-              ),
-              error: (e, _) => SliverToBoxAdapter(
-                child: _ErrorCard(e.toString()),
-              ),
-              data: (rounds) {
-                final list =
-                    rounds.cast<FundingRoundModel>();
-                if (list.isEmpty) {
-                  return const SliverToBoxAdapter(
-                    child: _EmptyCard(
-                      'No open rounds right now',
-                      Icons.hourglass_empty,
-                    ),
-                  );
-                }
-                return SliverList(
-                  delegate: SliverChildBuilderDelegate(
-                    (_, i) => Padding(
-                      padding: const EdgeInsets.only(
-                          bottom: 10),
-                      child: _RoundCard(round: list[i]),
-                    ),
-                    childCount:
-                        list.take(5).length,
-                  ),
-                );
-              },
-            ),
-          ),
-
-          // ── Featured startups ────────────────────────────
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'FEATURED STARTUPS',
-                    style: AppTheme.sectionLabel,
-                  ),
-                  GestureDetector(
-                    onTap: () =>
-                        context.push(RouteNames.startupList),
-                    child: const Text(
-                      'Browse',
-                      style: TextStyle(
-                        color: AppTheme.primary,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-
-          SliverToBoxAdapter(
-            child: SizedBox(
-              height: 150,
-              child: startupsAsync.when(
-                loading: () => ListView.separated(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  scrollDirection: Axis.horizontal,
-                  itemCount: 4,
-                  separatorBuilder: (_, __) => const SizedBox(width: 10),
-                  itemBuilder: (_, __) => const ShimmerContainer(width: 145, height: 150, borderRadius: 20),
-                ),
-                error: (e, _) =>
-                    _ErrorCard(e.toString()),
-                data: (startups) {
-                  final list =
-                      startups.cast<StartupModel>();
-                  if (list.isEmpty) return const SizedBox();
-                  return ListView.separated(
-                    padding:
-                        const EdgeInsets.symmetric(
-                            horizontal: 20),
-                    scrollDirection: Axis.horizontal,
-                    itemCount: list.take(8).length,
-                    separatorBuilder: (_, __) =>
+                    const SizedBox(height: 20),
+                    // Quick actions
+                    Row(
+                      children: [
+                        _QuickAction(
+                          label: 'Browse\nStartups',
+                          icon: Icons.explore_outlined,
+                          color: AppTheme.primary,
+                          bg: AppTheme.primaryLight,
+                          onTap: () => context.push(RouteNames.startupList),
+                        ),
                         const SizedBox(width: 10),
-                    itemBuilder: (_, i) =>
-                        _StartupChip(startup: list[i]),
+                        _QuickAction(
+                          label: 'My\nInvestments',
+                          icon: Icons.account_balance_wallet_outlined,
+                          color: AppTheme.secondary,
+                          bg: AppTheme.secondaryLight,
+                          onTap: () => context.push(RouteNames.myInvestments),
+                        ),
+                        const SizedBox(width: 10),
+                        _QuickAction(
+                          label: 'Open\nRounds',
+                          icon: Icons.bar_chart_rounded,
+                          color: const Color(0xFFFF8C00),
+                          bg: const Color(0xFFFFF8E1),
+                          onTap: () => context.push(RouteNames.startupList),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+            const SliverToBoxAdapter(child: SizedBox(height: 12)),
+
+            // ── Open rounds section ──────────────────────────
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'OPEN FUNDING ROUNDS',
+                      style: AppTheme.sectionLabel,
+                    ),
+                    GestureDetector(
+                      onTap: () => context.push(RouteNames.startupList),
+                      child: const Text(
+                        'See all',
+                        style: TextStyle(
+                          color: AppTheme.primary,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              sliver: openRoundsAsync.when(
+                loading: () => SliverList(
+                  delegate: SliverChildBuilderDelegate(
+                    (_, __) => const Padding(
+                      padding: EdgeInsets.only(bottom: 10),
+                      child: ShimmerCard(),
+                    ),
+                    childCount: 3,
+                  ),
+                ),
+                error: (e, _) => SliverToBoxAdapter(
+                  child: _ErrorCard(e.toString()),
+                ),
+                data: (rounds) {
+                  final list = rounds.cast<FundingRoundModel>();
+                  if (list.isEmpty) {
+                    return const SliverToBoxAdapter(
+                      child: _EmptyCard(
+                        'No open rounds right now',
+                        Icons.hourglass_empty,
+                      ),
+                    );
+                  }
+                  return SliverList(
+                    delegate: SliverChildBuilderDelegate(
+                      (_, i) => Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: FintechOpenFundingRoundCard(
+                          round: list[i],
+                          onTap: () => context.push(
+                              '/startups/${list[i].startupId}/rounds/${list[i].id}'),
+                        ),
+                      ),
+                      childCount: list.take(5).length,
+                    ),
                   );
                 },
               ),
             ),
-          ),
 
-          const SliverToBoxAdapter(
-              child: SizedBox(height: 40)),
-        ],
+            // ── Featured startups ────────────────────────────
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'FEATURED STARTUPS',
+                      style: AppTheme.sectionLabel,
+                    ),
+                    GestureDetector(
+                      onTap: () => context.push(RouteNames.startupList),
+                      child: const Text(
+                        'Browse',
+                        style: TextStyle(
+                          color: AppTheme.primary,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+            SliverToBoxAdapter(
+              child: SizedBox(
+                height: 150,
+                child: startupsAsync.when(
+                  loading: () => ListView.separated(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    scrollDirection: Axis.horizontal,
+                    itemCount: 4,
+                    separatorBuilder: (_, __) => const SizedBox(width: 10),
+                    itemBuilder: (_, __) => const ShimmerContainer(
+                        width: 145, height: 150, borderRadius: 20),
+                  ),
+                  error: (e, _) => _ErrorCard(e.toString()),
+                  data: (startups) {
+                    final list = startups.cast<StartupModel>();
+                    if (list.isEmpty) return const SizedBox();
+                    return ListView.separated(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      scrollDirection: Axis.horizontal,
+                      itemCount: list.take(8).length,
+                      separatorBuilder: (_, __) => const SizedBox(width: 10),
+                      itemBuilder: (_, i) => _StartupChip(startup: list[i]),
+                    );
+                  },
+                ),
+              ),
+            ),
+
+            const SliverToBoxAdapter(child: SizedBox(height: 40)),
+          ],
+        ),
       ),
     );
   }
@@ -357,8 +399,7 @@ class _QuickAction extends StatelessWidget {
         child: GestureDetector(
           onTap: onTap,
           child: Container(
-            padding: const EdgeInsets.symmetric(
-                vertical: 18, horizontal: 16),
+            padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 16),
             decoration: BoxDecoration(
               color: AppTheme.surface,
               borderRadius: BorderRadius.circular(20),
@@ -393,235 +434,96 @@ class _QuickAction extends StatelessWidget {
       );
 }
 
-class _RoundCard extends StatelessWidget {
-  final FundingRoundModel round;
-  const _RoundCard({required this.round});
-
-  @override
-  Widget build(BuildContext context) => PremiumCard(
-        onTap: () => context.push(
-            '/startups/${round.startupId}/rounds/${round.id}'),
-        accentColor: round.progressPercent >= 100
-            ? AppTheme.success
-            : (round.progressPercent > 75
-                ? AppTheme.secondary
-                : AppTheme.primary),
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Hero(
-                  tag: 'startup_logo_${round.startupId}',
-                  child: Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      gradient: AppTheme.primaryGradient,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: round.startupLogoUrl != null
-                        ? ClipRRect(
-                            borderRadius: BorderRadius.circular(10),
-                            child: CachedNetworkImage(
-                              imageUrl: round.startupLogoUrl!,
-                              fit: BoxFit.cover,
-                              placeholder: (context, url) =>
-                                  const ShimmerContainer(width: 40, height: 40),
-                              errorWidget: (context, url, error) => const Icon(
-                                Icons.rocket_launch_rounded,
-                                color: Colors.white,
-                                size: 20,
-                              ),
-                            ),
-                          )
-                        : const Icon(
-                            Icons.rocket_launch_rounded,
-                            color: Colors.white,
-                            size: 20,
-                          ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Hero(
-                        tag: 'startup_name_${round.startupId}',
-                        child: Material(
-                          color: Colors.transparent,
-                          child: Text(
-                            round.startupName,
-                            style: const TextStyle(
-                              color: AppTheme.textPrimary,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 14,
-                            ),
-                          ),
-                        ),
-                      ),
-                      Text(
-                        round.title,
-                        style: const TextStyle(
-                          color: AppTheme.textMuted,
-                          fontSize: 12,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      AppFormatters.currencyCompact(round.targetAmount),
-                      style: AppTheme.numeric.copyWith(
-                        color: AppTheme.primary,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 14,
-                      ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: AppTheme.secondaryLight,
-                        borderRadius: BorderRadius.circular(999),
-                        border: Border.all(color: AppTheme.secondary.withOpacity(0.3)),
-                      ),
-                      child: const Text(
-                        'OPEN',
-                        style: TextStyle(
-                          color: AppTheme.secondary,
-                          fontSize: 9,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.5,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(999),
-              child: LinearProgressIndicator(
-                value: round.progressPercent / 100,
-                backgroundColor: AppTheme.surfaceVariant,
-                valueColor: AlwaysStoppedAnimation<Color>(
-                  round.progressPercent >= 100
-                      ? AppTheme.success
-                      : (round.progressPercent > 75
-                          ? AppTheme.secondary
-                          : AppTheme.primary),
-                ),
-                minHeight: 8,
-              ),
-            ),
-            const SizedBox(height: 8),
-            // Footer metadata row
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  '${round.progressPercent.toStringAsFixed(0)}% funded',
-                  style: AppTheme.numeric.copyWith(
-                    color: AppTheme.primary,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                Text(
-                  'Target ${AppFormatters.currencyCompact(round.targetAmount)} · Closes ${AppFormatters.date(round.deadline)}',
-                  style: const TextStyle(
-                    color: AppTheme.textMuted,
-                    fontSize: 11,
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      );
-}
-
 class _StartupChip extends StatelessWidget {
   final StartupModel startup;
   const _StartupChip({required this.startup});
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
-        onTap: () =>
-            context.push('/startups/${startup.id}'),
-        child: Container(
-          width: 145,
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            color: AppTheme.surface,
-            borderRadius: BorderRadius.circular(20),
-            boxShadow: AppTheme.softShadow,
-            border: Border.all(color: AppTheme.border.withOpacity(0.5)),
+  Widget build(BuildContext context) {
+    final industry =
+        (startup.industry.trim().isEmpty) ? 'Tech' : startup.industry.trim();
+
+    return GestureDetector(
+      onTap: () => context.push('/startups/${startup.id}'),
+      child: Container(
+        width: 160,
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            colors: [Color(0xFFE0F2FE), Color(0xFFF3E8FF)],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
           ),
+          borderRadius: BorderRadius.circular(24),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF6366F1).withOpacity(0.04),
+              blurRadius: 20,
+              offset: const Offset(0, 8),
+            ),
+          ],
+        ),
+        child: HeroMode(
+          enabled: false,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Hero(
                 tag: 'startup_logo_${startup.id}',
                 child: Container(
-                  width: 38,
-                  height: 38,
+                  width: 44,
+                  height: 44,
                   decoration: BoxDecoration(
-                    gradient: AppTheme.primaryGradient,
-                    borderRadius: BorderRadius.circular(10),
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(14),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withOpacity(0.03),
+                        blurRadius: 8,
+                      ),
+                    ],
                   ),
                   child: startup.logoUrl != null
                       ? ClipRRect(
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(14),
                           child: CachedNetworkImage(
                             imageUrl: startup.logoUrl!,
                             fit: BoxFit.cover,
                             placeholder: (context, url) =>
-                                const ShimmerContainer(width: 38, height: 38),
-                            errorWidget: (context, url, error) => const Icon(
-                              Icons.rocket_launch_rounded,
-                              color: Colors.white,
-                              size: 18,
-                            ),
+                                const ShimmerContainer(width: 44, height: 44),
+                            errorWidget: (context, url, error) =>
+                                _buildPlaceholder(),
                           ),
                         )
-                      : const Icon(
-                          Icons.rocket_launch_rounded,
-                          color: Colors.white,
-                          size: 18),
+                      : _buildPlaceholder(),
                 ),
               ),
-              const SizedBox(height: 10),
+              const Spacer(),
               Hero(
                 tag: 'startup_name_${startup.id}',
                 child: Material(
                   color: Colors.transparent,
                   child: Text(
                     startup.name,
-                    style: const TextStyle(
-                      color: AppTheme.textPrimary,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 12,
+                    style: GoogleFonts.plusJakartaSans(
+                      color: const Color(0xFF0F172A),
+                      fontWeight: FontWeight.w800,
+                      fontSize: 14,
+                      letterSpacing: -0.4,
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
               ),
-              const SizedBox(height: 2),
+              const SizedBox(height: 4),
               Text(
-                startup.industry,
-                style: const TextStyle(
-                  color: AppTheme.primary,
-                  fontSize: 10,
-                  fontWeight: FontWeight.w500,
+                industry,
+                style: GoogleFonts.plusJakartaSans(
+                  color: const Color(0xFF4F46E5),
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.2,
                 ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -629,7 +531,22 @@ class _StartupChip extends StatelessWidget {
             ],
           ),
         ),
-      );
+      ),
+    );
+  }
+
+  Widget _buildPlaceholder() {
+    return ShaderMask(
+      shaderCallback: (bounds) => const LinearGradient(
+        colors: [Color(0xFF6366F1), Color(0xFF06B6D4)],
+      ).createShader(bounds),
+      child: const Icon(
+        Icons.rocket_launch_rounded,
+        color: Colors.white,
+        size: 20,
+      ),
+    );
+  }
 }
 
 class _ErrorCard extends StatelessWidget {
@@ -642,21 +559,18 @@ class _ErrorCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: AppTheme.errorLight,
           borderRadius: BorderRadius.circular(10),
-          border:
-              Border.all(color: AppTheme.error.withOpacity(0.3)),
+          border: Border.all(color: AppTheme.error.withOpacity(0.3)),
         ),
         child: Row(
           children: [
-            const Icon(Icons.error_outline,
-                color: AppTheme.error, size: 16),
+            const Icon(Icons.error_outline, color: AppTheme.error, size: 16),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
                 message.contains('building')
                     ? 'Setting up database... please wait.'
                     : message,
-                style: const TextStyle(
-                    color: AppTheme.error, fontSize: 12),
+                style: const TextStyle(color: AppTheme.error, fontSize: 12),
               ),
             ),
           ],
@@ -679,13 +593,11 @@ class _EmptyCard extends StatelessWidget {
         ),
         child: Column(
           children: [
-            Icon(icon,
-                color: AppTheme.textMuted, size: 32),
+            Icon(icon, color: AppTheme.textMuted, size: 32),
             const SizedBox(height: 8),
             Text(message,
-                style: const TextStyle(
-                    color: AppTheme.textMuted,
-                    fontSize: 13)),
+                style:
+                    const TextStyle(color: AppTheme.textMuted, fontSize: 13)),
           ],
         ),
       );

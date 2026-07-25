@@ -26,6 +26,25 @@
     },
     {
       "client_info": {
+        "mobilesdk_app_id": "1:1042264372635:android:036fca30fe9e24f0591d3e",
+        "android_client_info": {
+          "package_name": "com.funderaa.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAThU6LmnMwta98ZRWfnD34jgnHIy9596A"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
         "mobilesdk_app_id": "1:1042264372635:android:10b27d949127bea7591d3e",
         "android_client_info": {
           "package_name": "com.venturelink.app"

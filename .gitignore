@@ -1,0 +1,46 @@
+# --- Secrets & Credentials ---
+service-account.json
+**/service-account*.json
+**/serviceAccount*.json
+*.keystore
+*.jks
+*.p12
+*.pem
+google-services.json
+GoogleService-Info.plist
+
+# --- Environment ---
+.env
+.env.*
+*.env
+
+# --- Flutter / Dart ---
+**/build/
+**/.dart_tool/
+**/.flutter-plugins
+**/.flutter-plugins-dependencies
+**/.packages
+**/.pub-cache/
+**/.pub/
+**/pubspec.lock
+
+# --- Firebase ---
+apps/firebase_backend/functions/node_modules/
+apps/firebase_backend/.firebase/
+
+# --- IDE ---
+.idea/
+.vscode/
+*.iml
+*.swp
+*.swo
+*~
+
+# --- OS ---
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# --- Debug ---
+*.log
+*.dump

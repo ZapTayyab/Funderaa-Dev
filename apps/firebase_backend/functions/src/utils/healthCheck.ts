@@ -1,4 +1,4 @@
-import * as functions from "firebase-functions";
+import * as functions from "firebase-functions/v1";
 import { db } from "./helpers";
 
 export const healthCheck = functions.https.onRequest(async (req, res) => {

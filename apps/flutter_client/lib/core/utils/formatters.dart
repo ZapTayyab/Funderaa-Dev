@@ -25,6 +25,8 @@ class AppFormatters {
 
   static String compact(num value) => _compactFormatter.format(value);
 
+  static String number(num value) => NumberFormat('#,###').format(value);
+
   static String date(DateTime dateTime) => _dateFormatter.format(dateTime);
 
   static String dateTime(DateTime dateTime) => _dateTimeFormatter.format(dateTime);

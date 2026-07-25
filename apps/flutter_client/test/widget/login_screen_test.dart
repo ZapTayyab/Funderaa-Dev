@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:venturelink/features/auth/presentation/login_screen.dart';
-import 'package:venturelink/core/theme/app_theme.dart';
+import 'package:funderaa/features/auth/presentation/login_screen.dart';
+import 'package:funderaa/core/theme/app_theme.dart';
 
 void main() {
   Widget buildApp() => ProviderScope(

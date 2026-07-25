@@ -1,15 +1,14 @@
-import 'dart:ui';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:google_fonts/google_fonts.dart';
+
 import '../domain/auth_notifier.dart';
-import '../../../core/theme/app_theme.dart';
-import '../../../core/constants/app_sizes.dart';
 import '../../../core/constants/app_strings.dart';
 import '../../../core/extensions/context_extensions.dart';
 import '../../../core/routing/route_names.dart';
 import '../../../core/utils/validators.dart';
-import '../../../shared/widgets/gradient_button.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -18,14 +17,15 @@ class LoginScreen extends ConsumerStatefulWidget {
   ConsumerState<LoginScreen> createState() => _LoginScreenState();
 }
 
-class _LoginScreenState extends ConsumerState<LoginScreen>
-    with SingleTickerProviderStateMixin {
+class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderStateMixin {
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _isLoading = false;
   bool _obscurePassword = true;
+  
   late AnimationController _animController;
+  late AnimationController _auroraCtrl;
   late Animation<double> _fadeAnim;
   late Animation<Offset> _slideAnim;
 
@@ -36,11 +36,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
       vsync: this,
       duration: const Duration(milliseconds: 800),
     )..forward();
+    
     _fadeAnim = CurvedAnimation(parent: _animController, curve: Curves.easeIn);
     _slideAnim = Tween<Offset>(
       begin: const Offset(0, 0.1),
       end: Offset.zero,
-    ).animate(CurvedAnimation(parent: _animController, curve: Curves.easeOut));
+    ).animate(CurvedAnimation(parent: _animController, curve: Curves.easeOutCubic));
+
+    _auroraCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 15),
+    )..repeat();
   }
 
   @override
@@ -48,6 +54,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
     _emailController.dispose();
     _passwordController.dispose();
     _animController.dispose();
+    _auroraCtrl.dispose();
     super.dispose();
   }
 
@@ -75,58 +82,91 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(gradient: AppTheme.splashGradient),
-        child: SafeArea(
-          child: FadeTransition(
-            opacity: _fadeAnim,
-            child: SlideTransition(
-              position: _slideAnim,
-              child: Center(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(AppSizes.lg),
-                  child: ConstrainedBox(
-                    constraints:
-                        const BoxConstraints(maxWidth: AppSizes.maxFormWidth),
-                    child: Column(
-                      children: [
-                        // Header
-                        _buildHeader(),
-                        const SizedBox(height: AppSizes.xl),
-                        // Glass form card
-                        _buildFormCard(),
-                        const SizedBox(height: AppSizes.lg),
-                        // Register link
-                        Row(
+      backgroundColor: const Color(0xFF0A0E1A),
+      body: GestureDetector(
+        onTap: () => FocusScope.of(context).unfocus(),
+        behavior: HitTestBehavior.opaque,
+        child: Stack(
+          children: [
+            // Premium Aurora Background
+            Positioned.fill(
+              child: AnimatedBuilder(
+                animation: _auroraCtrl,
+                builder: (context, child) {
+                  final t = _auroraCtrl.value * 2 * math.pi;
+                  final size = MediaQuery.of(context).size;
+                  return Stack(
+                    children: [
+                      Container(color: const Color(0xFF0A0E1A)),
+                      // Orb 1: Electric Blue
+                      Positioned(
+                        left: size.width * 0.2 + math.cos(t) * 100 - 250,
+                        top: size.height * 0.1 + math.sin(t) * 100 - 250,
+                        child: Container(
+                          width: 500,
+                          height: 500,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: RadialGradient(
+                              colors: [
+                                const Color(0xFF1E60FF).withOpacity(0.35),
+                                const Color(0xFF1E60FF).withOpacity(0.0),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      // Orb 2: Deep Purple
+                      Positioned(
+                        right: size.width * 0.1 + math.cos(t + math.pi) * 120 - 300,
+                        bottom: size.height * 0.2 + math.sin(t + math.pi / 2) * 120 - 300,
+                        child: Container(
+                          width: 600,
+                          height: 600,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: RadialGradient(
+                              colors: [
+                                const Color(0xFF7B2FBE).withOpacity(0.25),
+                                const Color(0xFF7B2FBE).withOpacity(0.0),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ),
+            
+            SafeArea(
+              child: FadeTransition(
+                opacity: _fadeAnim,
+                child: SlideTransition(
+                  position: _slideAnim,
+                  child: Center(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.symmetric(horizontal: 28.0, vertical: 24.0),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 400),
+                        child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Text(
-                              AppStrings.dontHaveAccount,
-                              style: TextStyle(
-                                color: Colors.white.withOpacity(0.7),
-                              ),
-                            ),
-                            GestureDetector(
-                              onTap: () => context.push(RouteNames.register),
-                              child: const Text(
-                                AppStrings.register,
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w700,
-                                  decoration: TextDecoration.underline,
-                                  decorationColor: Colors.white,
-                                ),
-                              ),
-                            ),
+                            _buildHeader(),
+                            const SizedBox(height: 48),
+                            _buildFormCard(),
+                            const SizedBox(height: 32),
+                            _buildRegisterLink(),
                           ],
                         ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
-          ),
+          ],
         ),
       ),
     );
@@ -136,40 +176,33 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
     return Column(
       children: [
         Container(
-          width: 80,
-          height: 80,
+          width: 72,
+          height: 72,
           decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: AppTheme.primaryGradient,
-            boxShadow: [
-              BoxShadow(
-                color: AppTheme.primary.withOpacity(0.5),
-                blurRadius: 30,
-                spreadRadius: 5,
-              ),
-            ],
+            color: const Color(0xFF1E60FF).withOpacity(0.12),
+            borderRadius: BorderRadius.circular(20),
           ),
           child: const Icon(
             Icons.rocket_launch_rounded,
-            size: 42,
-            color: Colors.white,
+            size: 36,
+            color: Color(0xFF1E60FF),
           ),
         ),
-        const SizedBox(height: 16),
-        const Text(
-          AppStrings.appName,
-          style: TextStyle(
+        const SizedBox(height: 24),
+        Text(
+          'Welcome Back',
+          style: GoogleFonts.inter(
             fontSize: 32,
             fontWeight: FontWeight.w800,
             color: Colors.white,
-            letterSpacing: 1.5,
+            letterSpacing: -0.5,
           ),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 8),
         Text(
-          'Welcome back!',
-          style: TextStyle(
-            color: Colors.white.withOpacity(0.6),
+          'Sign in to continue to Funderaa',
+          style: GoogleFonts.inter(
+            color: Colors.white.withOpacity(0.5),
             fontSize: 15,
           ),
         ),
@@ -178,96 +211,154 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
   }
 
   Widget _buildFormCard() {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(AppSizes.radiusXl),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-        child: Container(
-          padding: const EdgeInsets.all(AppSizes.xl),
-          decoration: BoxDecoration(
-            color: Colors.white.withOpacity(0.12),
-            borderRadius: BorderRadius.circular(AppSizes.radiusXl),
-            border: Border.all(
-              color: Colors.white.withOpacity(0.2),
-              width: 1.5,
-            ),
+    return Container(
+      padding: const EdgeInsets.all(32),
+      decoration: BoxDecoration(
+        color: const Color(0xFF111624),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: Colors.white.withOpacity(0.05)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.2),
+            blurRadius: 30,
+            offset: const Offset(0, 10),
           ),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Sign In',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 24,
-                    fontWeight: FontWeight.w700,
+        ],
+      ),
+      child: Form(
+        key: _formKey,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Sign In',
+              style: GoogleFonts.inter(
+                color: Colors.white,
+                fontSize: 22,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -0.5,
+              ),
+            ),
+            const SizedBox(height: 24),
+            _PremiumTextField(
+              controller: _emailController,
+              label: 'Email Address',
+              icon: Icons.email_outlined,
+              keyboardType: TextInputType.emailAddress,
+              validator: Validators.email,
+            ),
+            const SizedBox(height: 16),
+            _PremiumTextField(
+              controller: _passwordController,
+              label: 'Password',
+              icon: Icons.lock_outline,
+              obscureText: _obscurePassword,
+              validator: (v) => Validators.required(v, fieldName: 'Password'),
+              suffixIcon: IconButton(
+                icon: Icon(
+                  _obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                  color: Colors.white.withOpacity(0.5),
+                  size: 20,
+                ),
+                onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Align(
+              alignment: Alignment.centerRight,
+              child: GestureDetector(
+                onTap: () => context.push(RouteNames.forgotPassword),
+                child: Text(
+                  AppStrings.forgotPassword,
+                  style: GoogleFonts.inter(
+                    color: Colors.white.withOpacity(0.6),
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
-                const SizedBox(height: AppSizes.lg),
-                // Email
-                _GlassTextField(
-                  controller: _emailController,
-                  label: 'Email',
-                  icon: Icons.email_outlined,
-                  keyboardType: TextInputType.emailAddress,
-                  validator: Validators.email,
-                ),
-                const SizedBox(height: AppSizes.md),
-                // Password
-                _GlassTextField(
-                  controller: _passwordController,
-                  label: 'Password',
-                  icon: Icons.lock_outline,
-                  obscureText: _obscurePassword,
-                  validator: (v) =>
-                      Validators.required(v, fieldName: 'Password'),
-                  suffixIcon: IconButton(
-                    icon: Icon(
-                      _obscurePassword
-                          ? Icons.visibility_off_outlined
-                          : Icons.visibility_outlined,
-                      color: Colors.white.withOpacity(0.7),
+              ),
+            ),
+            const SizedBox(height: 32),
+            GestureDetector(
+              onTap: _isLoading ? null : _login,
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 300),
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF1E60FF),
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF1E60FF).withOpacity(0.3),
+                      blurRadius: 15,
+                      offset: const Offset(0, 5),
                     ),
-                    onPressed: () =>
-                        setState(() => _obscurePassword = !_obscurePassword),
-                  ),
+                  ],
                 ),
-                const SizedBox(height: AppSizes.sm),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: GestureDetector(
-                    onTap: () => context.push(RouteNames.forgotPassword),
-                    child: Text(
-                      AppStrings.forgotPassword,
-                      style: TextStyle(
-                        color: Colors.white.withOpacity(0.8),
-                        fontSize: 13,
-                        decoration: TextDecoration.underline,
-                        decorationColor: Colors.white.withOpacity(0.8),
+                child: _isLoading
+                    ? const Center(
+                        child: SizedBox(
+                          height: 22,
+                          width: 22,
+                          child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.5),
+                        ),
+                      )
+                    : Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            AppStrings.login,
+                            style: GoogleFonts.inter(
+                              color: Colors.white,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          const Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 18),
+                        ],
                       ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: AppSizes.xl),
-                GradientButton(
-                  label: AppStrings.login,
-                  onPressed: _login,
-                  isLoading: _isLoading,
-                  gradient: AppTheme.primaryGradient,
-                  icon: Icons.login_rounded,
-                ),
-              ],
+              ),
             ),
-          ),
+          ],
         ),
       ),
     );
   }
+
+  Widget _buildRegisterLink() {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Text(
+          AppStrings.dontHaveAccount,
+          style: GoogleFonts.inter(
+            color: Colors.white.withOpacity(0.5),
+            fontSize: 14,
+          ),
+        ),
+        GestureDetector(
+          onTap: () => context.push(RouteNames.register),
+          behavior: HitTestBehavior.opaque,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 8.0),
+            child: Text(
+              AppStrings.register,
+              style: GoogleFonts.inter(
+                color: const Color(0xFF1E60FF),
+                fontWeight: FontWeight.w600,
+                fontSize: 14,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 }
 
-class _GlassTextField extends StatelessWidget {
+class _PremiumTextField extends StatelessWidget {
   final TextEditingController controller;
   final String label;
   final IconData icon;
@@ -276,7 +367,7 @@ class _GlassTextField extends StatelessWidget {
   final String? Function(String?)? validator;
   final Widget? suffixIcon;
 
-  const _GlassTextField({
+  const _PremiumTextField({
     required this.controller,
     required this.label,
     required this.icon,
@@ -293,31 +384,31 @@ class _GlassTextField extends StatelessWidget {
       obscureText: obscureText,
       keyboardType: keyboardType,
       validator: validator,
-      style: const TextStyle(color: Colors.white),
+      style: GoogleFonts.inter(color: Colors.white, fontSize: 15),
       decoration: InputDecoration(
         labelText: label,
-        labelStyle: TextStyle(color: Colors.white.withOpacity(0.7)),
-        prefixIcon: Icon(icon, color: Colors.white.withOpacity(0.7)),
+        labelStyle: GoogleFonts.inter(color: Colors.white.withOpacity(0.4), fontSize: 14),
+        prefixIcon: Icon(icon, color: Colors.white.withOpacity(0.4), size: 20),
         suffixIcon: suffixIcon,
         filled: true,
-        fillColor: Colors.white.withOpacity(0.1),
+        fillColor: const Color(0xFF0A0E1A).withOpacity(0.6),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppSizes.radiusLg),
-          borderSide: BorderSide(color: Colors.white.withOpacity(0.2)),
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide.none,
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppSizes.radiusLg),
-          borderSide: BorderSide(color: Colors.white.withOpacity(0.2)),
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide(color: Colors.white.withOpacity(0.05)),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppSizes.radiusLg),
-          borderSide: const BorderSide(color: Colors.white, width: 2),
+          borderRadius: BorderRadius.circular(16),
+          borderSide: const BorderSide(color: Color(0xFF1E60FF), width: 1.5),
         ),
         errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppSizes.radiusLg),
-          borderSide: const BorderSide(color: AppTheme.error),
+          borderRadius: BorderRadius.circular(16),
+          borderSide: const BorderSide(color: Colors.redAccent),
         ),
-        errorStyle: const TextStyle(color: AppTheme.error),
+        errorStyle: GoogleFonts.inter(color: Colors.redAccent, fontSize: 12),
       ),
     );
   }
