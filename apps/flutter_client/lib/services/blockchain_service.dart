@@ -142,7 +142,13 @@ class BlockchainService {
 
   static Future<void> init({required String privateKey}) async {
     _client = Web3Client(_rpcUrl, http.Client());
-    _credentials = EthPrivateKey.fromHex(privateKey);
+
+    if (privateKey.isNotEmpty) {
+      _credentials = EthPrivateKey.fromHex(privateKey);
+    } else {
+      ErrorHandler.log(
+          'BlockchainService: No private key provided. Blockchain writes will use mock receipts.');
+    }
 
     final investmentAbi =
         ContractAbi.fromJson(_contractAbi, 'InvestmentLedger');
