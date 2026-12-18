@@ -13,6 +13,16 @@ type IdempotencyDoc = {
   meta?: Record<string, unknown>;
 };
 
+// A "running" marker older than this is considered abandoned (e.g. the
+// function crashed or timed out) and may be taken over by a new invocation.
+const STALE_RUNNING_MS = 10 * 60 * 1000;
+
+function isStaleRunning(data: Partial<IdempotencyDoc>): boolean {
+  const createdAt = data.createdAt as admin.firestore.Timestamp | undefined;
+  if (!createdAt || typeof createdAt.toMillis !== "function") return false;
+  return Date.now() - createdAt.toMillis() > STALE_RUNNING_MS;
+}
+
 export async function runIdempotent<T>(params: {
   key: string;
   handler: () => Promise<T>;
@@ -29,14 +39,16 @@ export async function runIdempotent<T>(params: {
       return data.result as T;
     }
     if (data?.status === "running") {
-      throw new functions.https.HttpsError(
-        "resource-exhausted",
-        "Idempotent operation is already in progress.",
-        { errorCode: "idempotency_in_progress" },
-      );
+      if (!isStaleRunning(data)) {
+        throw new functions.https.HttpsError(
+          "resource-exhausted",
+          "Idempotent operation is already in progress.",
+          { errorCode: "idempotency_in_progress" },
+        );
+      }
     }
-    // Note: We allow "failed" attempts to be retried by not throwing here.
-    // This ensures that bug fixes can be applied and re-run.
+    // Note: We allow "failed" attempts (and abandoned "running" attempts)
+    // to be retried so that bug fixes can be applied and re-run.
   }
 
   // Create "running" doc transactionally to prevent concurrent executions.
@@ -47,7 +59,7 @@ export async function runIdempotent<T>(params: {
       if (d.status === "completed" && d.result !== undefined) {
         return;
       }
-      if (d.status === "running") {
+      if (d.status === "running" && !isStaleRunning(d)) {
         throw new functions.https.HttpsError(
           "resource-exhausted",
           "Idempotent operation is already running.",
@@ -66,33 +78,49 @@ export async function runIdempotent<T>(params: {
   try {
     const result = await params.handler();
 
-    await docRef.set(
-      {
-        status: "completed",
-        completedAt: admin.firestore.FieldValue.serverTimestamp(),
-        result,
-        error: admin.firestore.FieldValue.delete(),
-      },
-      { merge: true },
-    );
+    // Persisting the idempotency record must never fail the actual business
+    // operation that already committed. Best-effort only.
+    try {
+      await docRef.set(
+        {
+          status: "completed",
+          completedAt: admin.firestore.FieldValue.serverTimestamp(),
+          result,
+          error: admin.firestore.FieldValue.delete(),
+        },
+        { merge: true },
+      );
+    } catch (persistErr) {
+      functions.logger.error(
+        `Failed to persist idempotency result for key=${key}`,
+        persistErr,
+      );
+    }
     return result;
   } catch (err: any) {
     functions.logger.error(
       `Idempotent handler failed for key=${key}`,
       err,
     );
-    await docRef.set(
-      {
-        status: "failed",
-        completedAt: admin.firestore.FieldValue.serverTimestamp(),
-        error: {
-          message: String(err?.message ?? err),
-          stack: String(err?.stack ?? ""),
+    try {
+      await docRef.set(
+        {
+          status: "failed",
+          completedAt: admin.firestore.FieldValue.serverTimestamp(),
+          error: {
+            message: String(err?.message ?? err),
+            stack: String(err?.stack ?? ""),
+          },
+          result: admin.firestore.FieldValue.delete(),
         },
-        result: admin.firestore.FieldValue.delete(),
-      },
-      { merge: true },
-    );
+        { merge: true },
+      );
+    } catch (persistErr) {
+      functions.logger.error(
+        `Failed to persist idempotency failure for key=${key}`,
+        persistErr,
+      );
+    }
     throw err;
   }
 }

@@ -1,0 +1,9 @@
+# Node dependencies are installed during deployment.
+node_modules/
+
+# Local secrets are provided via Firebase .env handling, not uploaded as files.
+.env
+.env.*
+*.local
+
+# Keep compiled output (lib/) in the upload so Functions can load `main`.

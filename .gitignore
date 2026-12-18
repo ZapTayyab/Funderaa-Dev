@@ -44,3 +44,7 @@ desktop.ini
 # --- Debug ---
 *.log
 *.dump
+
+# --- Upload Key ---
+/android/key.properties
+*.jks

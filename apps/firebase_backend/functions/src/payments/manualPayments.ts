@@ -212,6 +212,13 @@ export const reviewPaymentSubmission = functions.https.onCall(async (data, conte
       }
 
       const submission = submissionSnap.data()!;
+
+      const desiredStatus = input.action === "approve" ? "approved" : "rejected";
+      if (submission.status === desiredStatus) {
+        // A previous invocation already committed this decision but may have
+        // failed to persist idempotency state. Treat the retry as success.
+        return success({ status: input.action });
+      }
       if (submission.status !== "pending") {
         throwPaymentError({
           code: "already_committed",
@@ -222,7 +229,12 @@ export const reviewPaymentSubmission = functions.https.onCall(async (data, conte
 
       const investmentId = submission.investmentId;
       const investmentRef = db.collection(COLLECTIONS.investments).doc(investmentId);
-      const roundRef = db.collection(COLLECTIONS.fundingRounds).doc(submission.roundId);
+      const roundId = submission.roundId as string | undefined;
+      const roundRef = roundId
+        ? db.collection(COLLECTIONS.fundingRounds).doc(roundId)
+        : null;
+      const amountUsd =
+        typeof submission.amountUsd === "number" ? submission.amountUsd : 0;
 
       if (input.action === "approve") {
         // Duplicate check for transactionId
@@ -240,8 +252,8 @@ export const reviewPaymentSubmission = functions.https.onCall(async (data, conte
         }
 
         await db.runTransaction(async (tx) => {
-          // 1. Reads
-          const roundSnap = await tx.get(roundRef);
+          // 1. Reads (all reads happen before writes)
+          const roundSnap = roundRef ? await tx.get(roundRef) : null;
 
           // 2. Logic & Writes
           const mockTxHash = "0x" + crypto.createHash("sha256").update(input.submissionId).digest("hex");
@@ -279,9 +291,9 @@ export const reviewPaymentSubmission = functions.https.onCall(async (data, conte
           );
 
           // Update round aggregations
-          if (roundSnap.exists) {
+          if (roundRef && roundSnap && roundSnap.exists) {
             tx.update(roundRef, {
-              raisedAmount: FieldValue.increment(submission.amountUsd),
+              raisedAmount: FieldValue.increment(amountUsd),
               investorCount: FieldValue.increment(1),
               updatedAt: FieldValue.serverTimestamp(),
             });
@@ -289,11 +301,13 @@ export const reviewPaymentSubmission = functions.https.onCall(async (data, conte
         });
 
         // Check if round target reached
-        const updatedRoundSnap = await roundRef.get();
-        if (updatedRoundSnap.exists) {
-          const roundData = updatedRoundSnap.data()!;
-          if (roundData.raisedAmount >= roundData.targetAmount) {
-            await roundRef.update({ status: "closed" });
+        if (roundRef && amountUsd > 0) {
+          const updatedRoundSnap = await roundRef.get();
+          if (updatedRoundSnap.exists) {
+            const roundData = updatedRoundSnap.data()!;
+            if (roundData.raisedAmount >= roundData.targetAmount) {
+              await roundRef.update({ status: "closed" });
+            }
           }
         }
 

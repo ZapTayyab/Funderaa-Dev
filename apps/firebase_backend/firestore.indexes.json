@@ -77,6 +77,15 @@
         { "fieldPath": "settlementStatus", "order": "ASCENDING" }
       ]
     },
+    {
+      "collectionGroup": "investments",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "distributionStatus", "order": "ASCENDING" },
+        { "fieldPath": "distributionRecordedAt", "order": "DESCENDING" },
+        { "fieldPath": "__name__", "order": "DESCENDING" }
+      ]
+    },
 
     {
       "collectionGroup": "adminActionLogs",

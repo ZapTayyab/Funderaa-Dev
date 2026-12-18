@@ -31,6 +31,9 @@ export {
 // onUserCreated removed — Flutter handles user doc creation
 // with correct role during registration
 
+// Profit Distribution
+export { initiateDistribution } from "./distributions/distributions";
+
 // AI Core Features
 export { generateStartupMatch } from "./ai/matching_ai";
 export { generateInvestorUpdate } from "./ai/update_ai";

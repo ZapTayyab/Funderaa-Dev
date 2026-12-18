@@ -1,4 +1,4 @@
-import * as functions from 'firebase-functions';
+import * as functions from 'firebase-functions/v1';
 import * as admin from 'firebase-admin';
 import axios from 'axios';
 
@@ -53,7 +53,7 @@ Format exactly as JSON:
     const response = await axios.post(
       'https://api.groq.com/openai/v1/chat/completions',
       {
-        model: 'llama-3.1-70b', // Use 70b for advanced fraud detection
+        model: 'openai/gpt-oss-120b', // Larger model for advanced fraud detection
         messages: [
           { role: 'system', content: 'Output valid JSON only.' },
           { role: 'user', content: prompt }

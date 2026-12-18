@@ -13,7 +13,9 @@ export function success<T>(
   message = "OK",
   meta?: Record<string, unknown>
 ): ApiResponse<T> {
-  return { success: true, data, message, meta };
+  return meta === undefined
+    ? { success: true, data, message }
+    : { success: true, data, message, meta };
 }
 
 export function unauthorized(message = "Unauthorized"): never {
@@ -62,6 +64,9 @@ export function requireAnyRole(
 }
 
 export const db = admin.firestore();
+// Never let optional/undefined fields (e.g. ApiResponse.meta) crash Firestore
+// writes such as the idempotency result persistence.
+db.settings({ ignoreUndefinedProperties: true });
 export const auth = admin.auth();
 export const FieldValue = admin.firestore.FieldValue;
 export const Timestamp = admin.firestore.Timestamp;
