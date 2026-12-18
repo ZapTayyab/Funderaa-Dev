@@ -38,3 +38,4 @@ export { initiateDistribution } from "./distributions/distributions";
 export { generateStartupMatch } from "./ai/matching_ai";
 export { generateInvestorUpdate } from "./ai/update_ai";
 export { assessFraudRisk } from "./ai/fraud_ai";
+export { generateChatCompletion, generateStructuredData } from "./ai/groq";

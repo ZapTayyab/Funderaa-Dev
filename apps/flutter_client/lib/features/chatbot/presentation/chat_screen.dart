@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../core/theme/app_theme.dart';
 import '../data/groq_service.dart';
@@ -128,14 +129,28 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
     _controller.clear();
     _scrollToBottom();
 
-    final response = await _groqService.sendMessage(_activeSession!.messages);
-
-    setState(() {
-      _activeSession!.messages.add({'role': 'assistant', 'content': response});
-      _activeSession!.autoTitle();
-      _isLoading = false;
-    });
-    _scrollToBottom();
+    try {
+      final response = await _groqService.sendMessage(_activeSession!.messages);
+      if (!mounted) return;
+      setState(() {
+        _activeSession!.messages
+            .add({'role': 'assistant', 'content': response});
+        _activeSession!.autoTitle();
+      });
+      _scrollToBottom();
+    } on FirebaseFunctionsException catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(error.message ?? 'AI assistant is unavailable.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
   }
 
   void _sendSuggestion(String text) {
@@ -193,7 +208,8 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
               shape: BoxShape.circle,
               gradient: AppTheme.primaryGradient,
             ),
-            child: const Icon(Icons.smart_toy_rounded, size: 16, color: Colors.white),
+            child: const Icon(Icons.smart_toy_rounded,
+                size: 16, color: Colors.white),
           ),
           const SizedBox(width: 8),
           Text(
@@ -222,8 +238,10 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
     // Separate today vs older
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
-    final todaySessions = _sessions.where((s) => s.createdAt.isAfter(today)).toList();
-    final olderSessions = _sessions.where((s) => !s.createdAt.isAfter(today)).toList();
+    final todaySessions =
+        _sessions.where((s) => s.createdAt.isAfter(today)).toList();
+    final olderSessions =
+        _sessions.where((s) => !s.createdAt.isAfter(today)).toList();
 
     return Drawer(
       backgroundColor: AppTheme.surface,
@@ -245,7 +263,8 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
                       shape: BoxShape.circle,
                       gradient: AppTheme.primaryGradient,
                     ),
-                    child: const Icon(Icons.smart_toy_rounded, size: 20, color: Colors.white),
+                    child: const Icon(Icons.smart_toy_rounded,
+                        size: 20, color: Colors.white),
                   ),
                   const SizedBox(width: 10),
                   Text(
@@ -269,10 +288,12 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
                   borderRadius: BorderRadius.circular(12),
                   onTap: _startNewChat,
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 14, vertical: 12),
                     child: Row(
                       children: [
-                        Icon(Icons.add_rounded, color: AppTheme.primary, size: 20),
+                        Icon(Icons.add_rounded,
+                            color: AppTheme.primary, size: 20),
                         const SizedBox(width: 10),
                         Text(
                           'New Chat',
@@ -296,11 +317,13 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.chat_bubble_outline, color: AppTheme.textMuted, size: 40),
+                          Icon(Icons.chat_bubble_outline,
+                              color: AppTheme.textMuted, size: 40),
                           const SizedBox(height: 8),
                           Text(
                             'No chats yet',
-                            style: GoogleFonts.inter(color: AppTheme.textMuted, fontSize: 13),
+                            style: GoogleFonts.inter(
+                                color: AppTheme.textMuted, fontSize: 13),
                           ),
                         ],
                       ),
@@ -390,7 +413,8 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
                 ),
                 GestureDetector(
                   onTap: () => _deleteSession(session),
-                  child: Icon(Icons.close_rounded, size: 16, color: AppTheme.textMuted),
+                  child: Icon(Icons.close_rounded,
+                      size: 16, color: AppTheme.textMuted),
                 ),
               ],
             ),
@@ -434,7 +458,8 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
                         shape: BoxShape.circle,
                         gradient: AppTheme.primaryGradient,
                       ),
-                      child: const Icon(Icons.smart_toy_rounded, size: 56, color: Colors.white),
+                      child: const Icon(Icons.smart_toy_rounded,
+                          size: 56, color: Colors.white),
                     ),
                   ),
                 ),
@@ -472,10 +497,16 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
               runSpacing: 8,
               alignment: WrapAlignment.center,
               children: const [
-                _FeatureChip(icon: Icons.rocket_launch_rounded, label: 'Pitch Advice'),
-                _FeatureChip(icon: Icons.trending_up_rounded, label: 'Market Insights'),
-                _FeatureChip(icon: Icons.account_balance_wallet_rounded, label: 'Funding Tips'),
-                _FeatureChip(icon: Icons.lightbulb_outline_rounded, label: 'Startup Ideas'),
+                _FeatureChip(
+                    icon: Icons.rocket_launch_rounded, label: 'Pitch Advice'),
+                _FeatureChip(
+                    icon: Icons.trending_up_rounded, label: 'Market Insights'),
+                _FeatureChip(
+                    icon: Icons.account_balance_wallet_rounded,
+                    label: 'Funding Tips'),
+                _FeatureChip(
+                    icon: Icons.lightbulb_outline_rounded,
+                    label: 'Startup Ideas'),
               ],
             ),
             const SizedBox(height: 32),
@@ -488,19 +519,22 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
             _SuggestionCard(
               icon: Icons.play_arrow_rounded,
               text: 'How do I pitch my startup to investors?',
-              onTap: () => _sendSuggestion('How do I pitch my startup to investors?'),
+              onTap: () =>
+                  _sendSuggestion('How do I pitch my startup to investors?'),
             ),
             const SizedBox(height: 8),
             _SuggestionCard(
               icon: Icons.play_arrow_rounded,
               text: 'What makes a great startup valuation?',
-              onTap: () => _sendSuggestion('What makes a great startup valuation?'),
+              onTap: () =>
+                  _sendSuggestion('What makes a great startup valuation?'),
             ),
             const SizedBox(height: 8),
             _SuggestionCard(
               icon: Icons.play_arrow_rounded,
               text: 'Guide me through creating a funding round',
-              onTap: () => _sendSuggestion('Guide me through creating a funding round'),
+              onTap: () =>
+                  _sendSuggestion('Guide me through creating a funding round'),
             ),
             const SizedBox(height: 20),
           ],
@@ -598,9 +632,11 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
                 style: GoogleFonts.inter(fontSize: 14),
                 decoration: InputDecoration(
                   hintText: 'Ask FundLi anything…',
-                  hintStyle: GoogleFonts.inter(color: AppTheme.textMuted, fontSize: 14),
+                  hintStyle: GoogleFonts.inter(
+                      color: AppTheme.textMuted, fontSize: 14),
                   border: InputBorder.none,
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
                   isDense: true,
                 ),
               ),
@@ -623,7 +659,8 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
                   ),
                 ],
               ),
-              child: const Icon(Icons.send_rounded, color: Colors.white, size: 20),
+              child:
+                  const Icon(Icons.send_rounded, color: Colors.white, size: 20),
             ),
           ),
         ],
@@ -675,7 +712,8 @@ class _SuggestionCard extends StatelessWidget {
   final IconData icon;
   final String text;
   final VoidCallback onTap;
-  const _SuggestionCard({required this.icon, required this.text, required this.onTap});
+  const _SuggestionCard(
+      {required this.icon, required this.text, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -713,7 +751,8 @@ class _SuggestionCard extends StatelessWidget {
                   ),
                 ),
               ),
-              Icon(Icons.arrow_forward_ios_rounded, size: 14, color: AppTheme.textMuted),
+              Icon(Icons.arrow_forward_ios_rounded,
+                  size: 14, color: AppTheme.textMuted),
             ],
           ),
         ),
@@ -742,13 +781,16 @@ class _ChatBubble extends StatelessWidget {
           gradient: isUser ? AppTheme.primaryGradient : null,
           color: isUser ? null : AppTheme.surface,
           borderRadius: BorderRadius.circular(18).copyWith(
-            bottomRight: isUser ? const Radius.circular(4) : const Radius.circular(18),
-            bottomLeft: isUser ? const Radius.circular(18) : const Radius.circular(4),
+            bottomRight:
+                isUser ? const Radius.circular(4) : const Radius.circular(18),
+            bottomLeft:
+                isUser ? const Radius.circular(18) : const Radius.circular(4),
           ),
           border: isUser ? null : Border.all(color: AppTheme.border),
           boxShadow: [
             BoxShadow(
-              color: (isUser ? AppTheme.primary : Colors.black).withOpacity(0.06),
+              color:
+                  (isUser ? AppTheme.primary : Colors.black).withOpacity(0.06),
               blurRadius: 8,
               offset: const Offset(0, 2),
             ),
@@ -774,7 +816,8 @@ class _ChatBubble extends StatelessWidget {
                       shape: BoxShape.circle,
                       gradient: AppTheme.primaryGradient,
                     ),
-                    child: const Icon(Icons.smart_toy_rounded, size: 12, color: Colors.white),
+                    child: const Icon(Icons.smart_toy_rounded,
+                        size: 12, color: Colors.white),
                   ),
                   Expanded(
                     child: Text(
