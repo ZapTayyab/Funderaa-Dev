@@ -1,6 +1,6 @@
-# Funderaa
+Funderaa
 
-> **The Ultimate Blockchain-Powered Startup Fundraising Ecosystem**  
+> The Ultimate Blockchain-Powered Startup Fundraising Ecosystem**  
 > Bridging the gap between visionary founders and sophisticated investors through immutable transparency and premium user experience.
 
 [![Flutter](https://img.shields.io/badge/Flutter-3.19-blue?logo=flutter&logoColor=white)](https://flutter.dev)
@@ -11,7 +11,7 @@
 
 ---
 
-## 📖 Table of Contents
+📖 Table of Contents
 - [Overview](#overview)
 - [Tech Stack](#tech-stack)
 - [Key Features](#key-features)
@@ -29,11 +29,11 @@
 
 ---
 
-## 💎 Overview
+💎 Overview
 
 **VentureLink (Funderaa)** is an enterprise-grade fundraising platform that allows startups (Founders) to list their ventures and investors to fund them. What sets it apart is the **dual-ledger system**: all critical investment data is stored in **Firebase** for high-speed access and mirrored on the **Ethereum Blockchain** for immutable, public verification.
 
-### 🌟 Design Philosophy
+🌟 Design Philosophy
 Built with **FinTech-first aesthetics**, the application features:
 - **Glassmorphism UI:** Modern, translucent elements for a premium feel.
 - **Dynamic Dashboards:** Real-time metrics and charts.
@@ -43,7 +43,7 @@ Built with **FinTech-first aesthetics**, the application features:
 
 ---
 
-## 🛠 Tech Stack
+🛠 Tech Stack
 
 | Layer | Technology |
 |---|---|
@@ -57,7 +57,7 @@ Built with **FinTech-first aesthetics**, the application features:
 
 ---
 
-### 🛡️ Security & Identity
+🛡️ Security & Identity
 - **Enhanced Verification:** Dual-sided (Front/Back) ID verification for high-security profile validation.
 - **Clear Guidelines:** Integrated instructions ensuring high-quality image submissions for faster review.
 - **Spam Prevention:** Intelligent 3-try limit with a mandatory 24-hour cooldown period to maintain platform integrity.
@@ -65,39 +65,39 @@ Built with **FinTech-first aesthetics**, the application features:
 
 ---
 
-## 🚀 Key Features
+🚀 Key Features
 
-### 🏢 For Founders (Entrepreneurs)
-- **Startup Portfolio:** Create and manage multiple startup profiles.
-- **Funding Rounds:** Launch Seed, Series A, or custom rounds with target goals and equity offers.
-- **Investor Tracking:** Real-time visibility into who is investing and how much.
-- **Profit Vault:** Distribute profits back to investors directly through the blockchain.
+🏢 For Founders (Entrepreneurs)
+- Startup Portfolio: Create and manage multiple startup profiles.
+- Funding Rounds: Launch Seed, Series A, or custom rounds with target goals and equity offers.
+- Investor Tracking: Real-time visibility into who is investing and how much.
+- Profit Vault: Distribute profits back to investors directly through the blockchain.
 
-### 💰 For Investors
-- **Marketplace Explorer:** Discover vetted startups with high-fidelity "Venture Cards."
-- **Immutable Receipts:** Every investment generates a blockchain transaction hash for auditability.
-- **Portfolio Analytics:** Track your total investments and earnings across different startups.
-- **Flexible Payments:** Support for Stripe, PayFast, and Manual Escrow (Bank Transfer/EasyPaisa).
+💰 For Investors
+- **Marketplace Explorer: Discover vetted startups with high-fidelity "Venture Cards."
+- **Immutable Receipts: Every investment generates a blockchain transaction hash for auditability.
+- **Portfolio Analytics: Track your total investments and earnings across different startups.
+- **Flexible Payments: Support for Stripe, PayFast, and Manual Escrow (Bank Transfer/EasyPaisa).
 
-### ⚖️ For Administrators
-- **Moderation Panel:** Approve, Reject, or Request Changes for new startups.
-- **Identity Review:** Secure interface to inspect user-submitted verification documents (Front/Back ID + Selfie).
-- **Payment Clearing:** Verify manual payment proofs before triggering the blockchain ledger.
-- **Platform Analytics:** Monitor total funds raised, active rounds, and user growth.
-- **Global Broadcast:** Send real-time announcements to all platform users.
+⚖️ For Administrators
+- Moderation Panel: Approve, Reject, or Request Changes for new startups.
+- Identity Review: Secure interface to inspect user-submitted verification documents (Front/Back ID + Selfie).
+- Payment Clearing: Verify manual payment proofs before triggering the blockchain ledger.
+- Platform Analytics: Monitor total funds raised, active rounds, and user growth.
+- Global Broadcast: Send real-time announcements to all platform users.
 
-### 🤖 FundLi AI Assistant
-- **Smart Guidance:** Integrated Groq-powered AI chatbot.
-- **Contextual Help:** Get answers about platform features, fundraising strategies, and blockchain integration instantly.
+🤖 FundLi AI Assistant
+- Smart Guidance: Integrated Groq-powered AI chatbot.
+- Contextual Help: Get answers about platform features, fundraising strategies, and blockchain integration instantly.
 - **Seamless Integration:** Dedicated floating chat interface with conversation history and branded avatar.
 
 ---
 
-## 🏗 System Architecture
+🏗 System Architecture
 
-VentureLink follows a **Modular Feature-First Architecture**:
+VentureLink follows a Modular Feature-First Architecture:
 
-1.  **UI Layer:** Flutter widgets organized by feature (Auth, Dashboard, Startups).
+1.  UI Layer: Flutter widgets organized by feature (Auth, Dashboard, Startups).
 2.  **Domain Layer:** Notifiers and Models that handle business logic.
 3.  **Infrastructure Layer:** Repositories and Services (Firebase, Blockchain) that handle data persistence.
 4.  **Cloud Functions:** Secure execution of sensitive tasks (e.g., verifying payments, updating platform stats).
@@ -318,5 +318,5 @@ Notifications are sent via the **Firebase Trigger Email** extension.
 
 <div align="center">
   <strong>VentureLink — Empowering Innovation, Secured by Code.</strong><br/>
-  Built with ❤️ as a Final Year Capstone Project.
+  Built with as a Final Year Capstone Project.
 </div>
