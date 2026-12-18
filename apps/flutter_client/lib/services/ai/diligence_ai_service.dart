@@ -39,7 +39,7 @@ Format exactly as JSON:
 
     return await _aiClient.generateStructuredData(
       prompt: prompt,
-      model: 'llama-3.3-70b-versatile', // Uses 70b for complex analysis
+      model: 'openai/gpt-oss-120b', // Uses larger model for complex analysis
       endpointName: 'diligence_report',
     );
   }

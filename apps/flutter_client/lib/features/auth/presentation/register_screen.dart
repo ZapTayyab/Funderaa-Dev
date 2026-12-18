@@ -98,10 +98,12 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
               opacity: _fadeAnim,
               child: SingleChildScrollView(
                 padding: const EdgeInsets.all(AppSizes.lg),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(
-                      maxWidth: AppSizes.maxFormWidth),
-                  child: Column(
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                        maxWidth: AppSizes.maxFormWidth),
+                    child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const SizedBox(height: AppSizes.sm),
@@ -296,10 +298,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
                                             decoration: BoxDecoration(
                                               color: _selectedRole ==
                                                       UserRole.investor
-                                                  ? const Color(
-                                                          0xFF00C896)
-                                                      .withOpacity(
-                                                          0.18)
+                                                  ? AppTheme.primary.withOpacity(0.18)
                                                   : Colors.transparent,
                                               borderRadius:
                                                   const BorderRadius
@@ -322,7 +321,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
                                                     gradient: _selectedRole ==
                                                             UserRole
                                                                 .investor
-                                                        ? AppTheme.greenGradient
+                                                        ? AppTheme.primaryGradient
                                                         : null,
                                                     color: _selectedRole !=
                                                             UserRole
@@ -384,8 +383,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
                                                   color: _selectedRole ==
                                                           UserRole
                                                               .investor
-                                                      ? const Color(
-                                                          0xFF00C896)
+                                                      ? AppTheme.primary
                                                       : Colors.white30,
                                                   size: 22,
                                                 ),
@@ -598,7 +596,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
                     ),
 
                     const SizedBox(height: AppSizes.xl),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),

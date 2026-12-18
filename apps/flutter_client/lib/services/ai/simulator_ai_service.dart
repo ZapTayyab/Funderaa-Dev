@@ -38,7 +38,7 @@ Format exactly as JSON:
 
     return await _aiClient.generateStructuredData(
       prompt: prompt,
-      model: 'mixtral-8x7b-32768', // Using Mixtral for balancing, as specified
+      model: 'openai/gpt-oss-20b', // Fast model for funding simulations
       endpointName: 'funding_simulator',
     );
   }

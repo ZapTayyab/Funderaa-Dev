@@ -251,25 +251,32 @@ class BlockchainService {
   }) async {
     await _ensureClient();
     if (_credentials == null) {
-      throw Exception('Admin credentials not initialized');
+      ErrorHandler.log(
+          'BlockchainService: Skipping ownership stake (no private key)');
+      return;
     }
 
-    final function = _profitVaultContract!.function('recordOwnershipStake');
-    await _client!.sendTransaction(
-      _credentials!,
-      Transaction.callContract(
-        contract: _profitVaultContract!,
-        function: function,
-        parameters: [
-          roundId,
-          investorId,
-          BigInt.from(investmentAmountCents),
-          BigInt.from(totalRoundAmountCents),
-        ],
-      ),
-      chainId: 11155111,
-      fetchChainIdFromNetworkId: false,
-    );
+    try {
+      final function = _profitVaultContract!.function('recordOwnershipStake');
+      await _client!.sendTransaction(
+        _credentials!,
+        Transaction.callContract(
+          contract: _profitVaultContract!,
+          function: function,
+          parameters: [
+            roundId,
+            investorId,
+            BigInt.from(investmentAmountCents),
+            BigInt.from(totalRoundAmountCents),
+          ],
+        ),
+        chainId: 11155111,
+        fetchChainIdFromNetworkId: false,
+      );
+    } catch (e, stack) {
+      ErrorHandler.log('Ownership stake recording failed',
+          error: e, stackTrace: stack);
+    }
   }
 
   static Future<BlockchainReceipt> recordProfitDistribution({
@@ -286,41 +293,50 @@ class BlockchainService {
   }) async {
     await _ensureClient();
     if (_credentials == null) {
-      throw Exception('Admin credentials not initialized');
+      ErrorHandler.log(
+          'BlockchainService: No private key — returning mock receipt for distribution');
+      return _mockReceipt(distributionId, profitAmountCents / 100.0);
     }
 
-    final function = _profitVaultContract!.function('recordProfitDistribution');
-    final txHash = await _client!.sendTransaction(
-      _credentials!,
-      Transaction.callContract(
-        contract: _profitVaultContract!,
-        function: function,
-        parameters: [
-          distributionId,
-          roundId,
-          startupId,
-          investorId,
-          BigInt.from(investmentAmountCents),
-          BigInt.from(totalRoundValueCents),
-          BigInt.from(ownershipBasisPoints),
-          BigInt.from(profitAmountCents),
-          payoutMethod,
-          payoutReference,
-        ],
-      ),
-      chainId: 11155111,
-      fetchChainIdFromNetworkId: false,
-    );
+    try {
+      final function =
+          _profitVaultContract!.function('recordProfitDistribution');
+      final txHash = await _client!.sendTransaction(
+        _credentials!,
+        Transaction.callContract(
+          contract: _profitVaultContract!,
+          function: function,
+          parameters: [
+            distributionId,
+            roundId,
+            startupId,
+            investorId,
+            BigInt.from(investmentAmountCents),
+            BigInt.from(totalRoundValueCents),
+            BigInt.from(ownershipBasisPoints),
+            BigInt.from(profitAmountCents),
+            payoutMethod,
+            payoutReference,
+          ],
+        ),
+        chainId: 11155111,
+        fetchChainIdFromNetworkId: false,
+      );
 
-    return BlockchainReceipt(
-      txHash: txHash,
-      investmentId: distributionId,
-      amountUsd: profitAmountCents / 100.0,
-      timestamp: DateTime.now(),
-      network: 'Sepolia Testnet',
-      explorerUrl: 'https://sepolia.etherscan.io/tx/$txHash',
-      isMock: false,
-    );
+      return BlockchainReceipt(
+        txHash: txHash,
+        investmentId: distributionId,
+        amountUsd: profitAmountCents / 100.0,
+        timestamp: DateTime.now(),
+        network: 'Sepolia Testnet',
+        explorerUrl: 'https://sepolia.etherscan.io/tx/$txHash',
+        isMock: false,
+      );
+    } catch (e, stack) {
+      ErrorHandler.log('Blockchain profit distribution failed, using mock',
+          error: e, stackTrace: stack);
+      return _mockReceipt(distributionId, profitAmountCents / 100.0);
+    }
   }
 
   static BlockchainReceipt _mockReceipt(String investmentId, double amountUsd) {
@@ -335,6 +351,46 @@ class BlockchainService {
       explorerUrl: 'https://sepolia.etherscan.io',
       isMock: true,
     );
+  }
+
+  static Future<BlockchainReceipt> depositProfit(
+    String roundId,
+    double amountEth,
+    String privateKey,
+  ) async {
+    await _ensureClient();
+
+    if (privateKey.isEmpty) {
+      return _mockReceipt(roundId, amountEth);
+    }
+
+    try {
+      final credentials = EthPrivateKey.fromHex(privateKey);
+      final amountWei = EtherAmount.fromUnitAndValue(EtherUnit.ether, amountEth);
+      final txHash = await _client!.sendTransaction(
+        credentials,
+        Transaction(
+          to: EthereumAddress.fromHex(_profitVaultAddress),
+          value: amountWei,
+        ),
+        chainId: 11155111,
+        fetchChainIdFromNetworkId: false,
+      );
+
+      return BlockchainReceipt(
+        txHash: txHash,
+        investmentId: roundId,
+        amountUsd: amountEth,
+        timestamp: DateTime.now(),
+        network: 'Sepolia Testnet',
+        explorerUrl: 'https://sepolia.etherscan.io/tx/$txHash',
+        isMock: false,
+      );
+    } catch (e, stack) {
+      ErrorHandler.log('Profit deposit failed, using mock',
+          error: e, stackTrace: stack);
+      return _mockReceipt(roundId, amountEth);
+    }
   }
 
   static Future<void> dispose() async {

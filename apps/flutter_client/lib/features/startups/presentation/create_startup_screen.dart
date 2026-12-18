@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../domain/startup_notifier.dart';
@@ -254,7 +255,17 @@ class _CreateStartupScreenState extends ConsumerState<CreateStartupScreen> {
         AppTextField(
           label: AppStrings.startupName,
           controller: _nameController,
-          validator: (v) => Validators.minLength(v, 2, fieldName: 'Startup name'),
+          inputFormatters: [
+            FilteringTextInputFormatter.allow(RegExp(r'[a-zA-Z\s]')),
+          ],
+          validator: (v) {
+            final base = Validators.minLength(v, 2, fieldName: 'Startup name');
+            if (base != null) return base;
+            if (!RegExp(r'^[a-zA-Z\s]+$').hasMatch(v!.trim())) {
+              return 'Startup name must contain letters and spaces only';
+            }
+            return null;
+          },
           onChanged: (v) => setState(() {}),
         ),
         const SizedBox(height: AppSizes.md),
@@ -330,7 +341,20 @@ class _CreateStartupScreenState extends ConsumerState<CreateStartupScreen> {
                 label: 'Business Registration Number',
                 controller: _regNumberController,
                 readOnly: _provideLater,
-                validator: (v) => _provideLater ? null : Validators.required(v, fieldName: 'Reg number'),
+                keyboardType: TextInputType.number,
+                inputFormatters: [
+                  FilteringTextInputFormatter.digitsOnly,
+                  LengthLimitingTextInputFormatter(13),
+                ],
+                validator: (v) {
+                  if (_provideLater) return null;
+                  final base = Validators.required(v, fieldName: 'Reg number');
+                  if (base != null) return base;
+                  if (!RegExp(r'^[0-9]{1,13}$').hasMatch(v!.trim())) {
+                    return 'Registration number must contain digits only (up to 13 digits)';
+                  }
+                  return null;
+                },
               ),
             ),
           ],
@@ -354,6 +378,10 @@ class _CreateStartupScreenState extends ConsumerState<CreateStartupScreen> {
           label: 'Year Founded',
           controller: _yearFoundedController,
           keyboardType: TextInputType.number,
+          inputFormatters: [
+            FilteringTextInputFormatter.digitsOnly,
+            LengthLimitingTextInputFormatter(4),
+          ],
           validator: Validators.year,
         ),
         const SizedBox(height: AppSizes.md),
@@ -374,14 +402,41 @@ class _CreateStartupScreenState extends ConsumerState<CreateStartupScreen> {
         AppTextField(
           label: 'Full Legal Name (as on CNIC/Passport)',
           controller: _legalNameController,
-          validator: (v) => Validators.required(v, fieldName: 'Legal name'),
+          inputFormatters: [
+            FilteringTextInputFormatter.allow(RegExp(r'[a-zA-Z\s]')),
+          ],
+          validator: (v) {
+            final base = Validators.required(v, fieldName: 'Legal name');
+            if (base != null) return base;
+            if (!RegExp(r'^[a-zA-Z\s]+$').hasMatch(v!.trim())) {
+              return 'Legal name must contain letters and spaces only';
+            }
+            return null;
+          },
         ),
         const SizedBox(height: AppSizes.md),
         AppTextField(
           label: 'CNIC/Passport Number',
           controller: _cnicController,
           hint: 'XXXXX-XXXXXXX-X or Passport ID',
-          validator: (v) => Validators.required(v, fieldName: 'ID number'),
+          keyboardType: TextInputType.number,
+          inputFormatters: [
+            FilteringTextInputFormatter.allow(RegExp(r'[0-9-]')),
+            TextInputFormatter.withFunction((oldValue, newValue) {
+              final digitCount =
+                  newValue.text.replaceAll(RegExp(r'[^0-9]'), '').length;
+              return digitCount <= 13 ? newValue : oldValue;
+            }),
+          ],
+          validator: (v) {
+            final base = Validators.required(v, fieldName: 'ID number');
+            if (base != null) return base;
+            final digits = v!.replaceAll(RegExp(r'[^0-9]'), '');
+            if (digits.isEmpty || digits.length > 13) {
+              return 'ID number must contain 1 to 13 digits';
+            }
+            return null;
+          },
         ),
         const SizedBox(height: AppSizes.md),
         AppTextField(
@@ -393,7 +448,23 @@ class _CreateStartupScreenState extends ConsumerState<CreateStartupScreen> {
         AppTextField(
           label: 'Personal Phone Number',
           controller: _phoneController,
+          hint: '03XXXXXXXXX or +92 3XXXXXXXXX',
           keyboardType: TextInputType.phone,
+          inputFormatters: [
+            FilteringTextInputFormatter.allow(RegExp(r'[0-9+\s]')),
+            TextInputFormatter.withFunction((oldValue, newValue) {
+              final text = newValue.text;
+              final digits = text.replaceAll(RegExp(r'[^0-9]'), '');
+              if (text.startsWith('+')) {
+                return digits.length <= 12 && text.length <= 14
+                    ? newValue
+                    : oldValue;
+              }
+              return digits.length <= 11 && !text.contains('+')
+                  ? newValue
+                  : oldValue;
+            }),
+          ],
           validator: Validators.phone,
         ),
       ],
@@ -422,12 +493,14 @@ class _CreateStartupScreenState extends ConsumerState<CreateStartupScreen> {
           label: 'Number of Customers',
           controller: _customerCountController,
           keyboardType: TextInputType.number,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
         ),
         const SizedBox(height: AppSizes.md),
         AppTextField(
           label: 'Previous Funding Raised (USD)',
           controller: _fundingRaisedController,
           keyboardType: TextInputType.number,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
         ),
         const SizedBox(height: AppSizes.md),
         Row(
@@ -437,6 +510,7 @@ class _CreateStartupScreenState extends ConsumerState<CreateStartupScreen> {
                 label: 'Team Size',
                 controller: _teamSizeController,
                 keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               ),
             ),
           ],
@@ -453,13 +527,22 @@ class _CreateStartupScreenState extends ConsumerState<CreateStartupScreen> {
           label: 'Target Funding Amount (USD)',
           controller: _targetAmountController,
           keyboardType: TextInputType.number,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
           validator: (v) => Validators.range(v, 5000, 5000000, fieldName: 'Target amount'),
         ),
         const SizedBox(height: AppSizes.md),
         AppTextField(
           label: 'Equity Being Offered (%)',
           controller: _equityController,
-          keyboardType: TextInputType.number,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          inputFormatters: [
+            FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+            TextInputFormatter.withFunction((oldValue, newValue) {
+              return '.'.allMatches(newValue.text).length <= 1
+                  ? newValue
+                  : oldValue;
+            }),
+          ],
           validator: (v) => Validators.range(v, 1, 40, fieldName: 'Equity'),
           onChanged: (v) => setState(() {}),
         ),
@@ -473,6 +556,7 @@ class _CreateStartupScreenState extends ConsumerState<CreateStartupScreen> {
           label: 'Monthly Burn Rate (USD)',
           controller: _burnRateController,
           keyboardType: TextInputType.number,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
         ),
       ],
     );
@@ -549,8 +633,10 @@ class _CreateStartupScreenState extends ConsumerState<CreateStartupScreen> {
             Expanded(
               child: _currentPage < 5 
                 ? AppButton(
-                    label: 'Next', 
-                    onPressed: _isCurrentPageValid() ? _nextPage : null,
+                    label: 'Next',
+                    // Keep the action visible and let _nextPage show the
+                    // section-specific validation message when needed.
+                    onPressed: _nextPage,
                   ) 
                 : const SizedBox.shrink(),
             ),

@@ -19,8 +19,7 @@ class StartupListScreen extends ConsumerStatefulWidget {
   const StartupListScreen({super.key});
 
   @override
-  ConsumerState<StartupListScreen> createState() =>
-      _StartupListScreenState();
+  ConsumerState<StartupListScreen> createState() => _StartupListScreenState();
 }
 
 class _StartupListScreenState extends ConsumerState<StartupListScreen> {
@@ -50,218 +49,248 @@ class _StartupListScreenState extends ConsumerState<StartupListScreen> {
         child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
-          // ── App bar ──────────────────────────────────────
-          SliverAppBar(
-            expandedHeight: 130,
-            pinned: true,
-            backgroundColor: AppTheme.background,
-            surfaceTintColor: Colors.transparent,
-            elevation: 0,
-            flexibleSpace: FlexibleSpaceBar(
-              background: Container(
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      Color(0xFF0A0F1E),
-                      Color(0xFF111827),
-                    ],
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                  ),
-                ),
-                child: const SafeArea(
-                  child: Padding(
-                    padding: EdgeInsets.fromLTRB(
-                        Spacing.s4, Spacing.s4, Spacing.s4, 0),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Startups',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 26,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -0.3,
-                          ),
-                        ),
-                        SizedBox(height: 2),
-                        Text(
-                          'Discover investment opportunities',
-                          style: TextStyle(
-                            color: Colors.white70,
-                            fontSize: 13,
-                          ),
-                        ),
+            // ── App bar ──────────────────────────────────────
+            SliverAppBar(
+              expandedHeight: 130,
+              pinned: true,
+              backgroundColor: AppTheme.background,
+              surfaceTintColor: Colors.transparent,
+              elevation: 0,
+              flexibleSpace: FlexibleSpaceBar(
+                background: Container(
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        Color(0xFF0A0F1E),
+                        Color(0xFF111827),
                       ],
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                    ),
+                  ),
+                  child: const SafeArea(
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(
+                          Spacing.s4, Spacing.s4, Spacing.s4, 0),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Startups',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 26,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.3,
+                            ),
+                          ),
+                          SizedBox(height: 2),
+                          Text(
+                            'Discover investment opportunities',
+                            style: TextStyle(
+                              color: Colors.white70,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
-          ),
 
-          // ── Search + filter bar ─────────────────────────
-          SliverToBoxAdapter(
-            child: Container(
-              color: AppTheme.background,
-              padding: const EdgeInsets.fromLTRB(
-                  Spacing.s4, Spacing.s3, Spacing.s4, 0),
-              child: Column(
-                children: [
-                  // Search field
-                  Container(
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: AppTheme.surface,
-                      borderRadius:
-                          BorderRadius.circular(VLRadius.sm),
-                      border: Border.all(
-                          color: AppTheme.border),
-                    ),
-                    child: TextField(
-                      controller: _searchController,
-                      onChanged: (v) =>
-                          setState(() => _searchQuery = v.toLowerCase()),
-                      style: const TextStyle(
-                        color: AppTheme.textPrimary,
-                        fontSize: 14,
+            // ── Search + filter bar ─────────────────────────
+            SliverToBoxAdapter(
+              child: Container(
+                color: AppTheme.background,
+                padding: const EdgeInsets.fromLTRB(
+                    Spacing.s4, Spacing.s3, Spacing.s4, 0),
+                child: Column(
+                  children: [
+                    // Search field
+                    Container(
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: AppTheme.surface,
+                        borderRadius: BorderRadius.circular(VLRadius.sm),
+                        border: Border.all(color: AppTheme.border),
                       ),
-                      decoration: const InputDecoration(
-                        hintText: 'Search startups...',
-                        hintStyle: TextStyle(
-                          color: SemanticColors.textMuted,
+                      child: TextField(
+                        controller: _searchController,
+                        onChanged: (v) =>
+                            setState(() => _searchQuery = v.toLowerCase()),
+                        style: const TextStyle(
+                          color: AppTheme.textPrimary,
                           fontSize: 14,
                         ),
-                        prefixIcon: Icon(
-                          Icons.search_rounded,
-                          color: AppTheme.textMuted,
-                          size: 20,
-                        ),
-                        border: InputBorder.none,
-                        contentPadding: EdgeInsets.symmetric(
-                          horizontal: Spacing.s4,
-                          vertical: 11,
+                        decoration: const InputDecoration(
+                          hintText: 'Search startups...',
+                          hintStyle: TextStyle(
+                            color: SemanticColors.textMuted,
+                            fontSize: 14,
+                          ),
+                          prefixIcon: Icon(
+                            Icons.search_rounded,
+                            color: AppTheme.textMuted,
+                            size: 20,
+                          ),
+                          border: InputBorder.none,
+                          contentPadding: EdgeInsets.symmetric(
+                            horizontal: Spacing.s4,
+                            vertical: 11,
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
-          ),
 
-          // ── Content ─────────────────────────────────────
-          SliverPadding(
-            padding: const EdgeInsets.all(Spacing.s4),
-            sliver: startupsAsync.when(
-              loading: () => SliverList(
-                delegate: SliverChildBuilderDelegate(
-                  (_, __) => const Padding(
-                    padding: EdgeInsets.only(bottom: Spacing.s3),
-                    child: ShimmerCard(),
-                  ),
-                  childCount: 5,
-                ),
-              ),
-              error: (e, _) => SliverToBoxAdapter(
-                child: ErrorView(
-                  message: e.toString(),
-                  onRetry: () =>
-                      ref.refresh(approvedStartupsProvider),
-                ),
-              ),
-              data: (startups) {
-                final list = startups.cast<StartupModel>();
-
-                // Apply search filter
-                final filtered = _searchQuery.isEmpty
-                    ? list
-                    : list
-                        .where((s) =>
-                            s.name
-                                .toLowerCase()
-                                .contains(_searchQuery) ||
-                            s.industry
-                                .toLowerCase()
-                                .contains(_searchQuery) ||
-                            s.description
-                                .toLowerCase()
-                                .contains(_searchQuery))
-                        .toList();
-
-                if (filtered.isEmpty) {
-                  return SliverToBoxAdapter(
-                    child: EmptyStateView(
-                      title: _searchQuery.isEmpty
-                          ? 'No startups yet'
-                          : 'No results for "$_searchQuery"',
-                      subtitle: _searchQuery.isEmpty
-                          ? 'Be the first to list your startup.'
-                          : 'Try a different search term.',
-                      icon: _searchQuery.isEmpty
-                          ? Icons.rocket_launch_outlined
-                          : Icons.search_off_rounded,
-                      hint: _searchQuery.isEmpty
-                          ? 'Register as a Founder to add your startup'
-                          : null,
-                    ),
-                  );
-                }
-
-                // Results count
-                return SliverList(
+            // ── Content ─────────────────────────────────────
+            SliverPadding(
+              padding: const EdgeInsets.all(Spacing.s4),
+              sliver: startupsAsync.when(
+                loading: () => SliverList(
                   delegate: SliverChildBuilderDelegate(
-                    (context, index) {
-                      if (index == 0) {
-                        return Padding(
-                          padding: const EdgeInsets.only(
-                              bottom: Spacing.s3),
-                          child: Row(
+                    (_, __) => const Padding(
+                      padding: EdgeInsets.only(bottom: Spacing.s3),
+                      child: ShimmerCard(),
+                    ),
+                    childCount: 5,
+                  ),
+                ),
+                error: (e, _) => SliverToBoxAdapter(
+                  child: ErrorView(
+                    message: e.toString(),
+                    onRetry: () => ref.refresh(approvedStartupsProvider),
+                  ),
+                ),
+                data: (startups) {
+                  final list = startups.cast<StartupModel>();
+
+                  // Apply search filter
+                  final filtered = _searchQuery.isEmpty
+                      ? list
+                      : list
+                          .where((s) =>
+                              s.name.toLowerCase().contains(_searchQuery) ||
+                              s.industry.toLowerCase().contains(_searchQuery) ||
+                              s.description
+                                  .toLowerCase()
+                                  .contains(_searchQuery))
+                          .toList();
+
+                  if (filtered.isEmpty) {
+                    return SliverToBoxAdapter(
+                      child: EmptyStateView(
+                        title: _searchQuery.isEmpty
+                            ? 'No startups yet'
+                            : 'No results for "$_searchQuery"',
+                        subtitle: _searchQuery.isEmpty
+                            ? 'Be the first to list your startup.'
+                            : 'Try a different search term.',
+                        icon: _searchQuery.isEmpty
+                            ? Icons.rocket_launch_outlined
+                            : Icons.search_off_rounded,
+                        hint: _searchQuery.isEmpty
+                            ? 'Register as a Founder to add your startup'
+                            : null,
+                      ),
+                    );
+                  }
+
+                  // Results count
+                  final desktop = MediaQuery.sizeOf(context).width >= 1100;
+                  if (desktop) {
+                    return SliverToBoxAdapter(
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 1280),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                '${filtered.length} startup${filtered.length == 1 ? '' : 's'}',
+                                '${filtered.length} verified startup${filtered.length == 1 ? '' : 's'}',
                                 style: const TextStyle(
-                                  color: SemanticColors.textMuted,
-                                  fontSize: 12,
+                                  color: AppTheme.textPrimary,
+                                  fontSize: 28,
+                                  fontWeight: FontWeight.w800,
                                 ),
                               ),
-                              const Spacer(),
-                              if (_searchQuery.isNotEmpty)
-                                GestureDetector(
-                                  onTap: () {
-                                    _searchController.clear();
-                                    setState(
-                                        () => _searchQuery = '');
-                                  },
-                                  child: const Text(
-                                    'Clear',
-                                    style: TextStyle(
-                                      color: AppTheme.primary,
-                                      fontSize: 12,
-                                    ),
-                                  ),
-                                ),
+                              const SizedBox(height: 5),
+                              const Text(
+                                'Admin-approved companies ready for investor discovery.',
+                                style: TextStyle(
+                                    color: AppTheme.textMuted, fontSize: 14),
+                              ),
+                              const SizedBox(height: 22),
+                              Wrap(
+                                spacing: 18,
+                                runSpacing: 18,
+                                children: filtered
+                                    .map((startup) => SizedBox(
+                                          width: 406,
+                                          child: _StartupCard(startup: startup),
+                                        ))
+                                    .toList(),
+                              ),
                             ],
                           ),
+                        ),
+                      ),
+                    );
+                  }
+                  return SliverList(
+                    delegate: SliverChildBuilderDelegate(
+                      (context, index) {
+                        if (index == 0) {
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: Spacing.s3),
+                            child: Row(
+                              children: [
+                                Text(
+                                  '${filtered.length} startup${filtered.length == 1 ? '' : 's'}',
+                                  style: const TextStyle(
+                                    color: SemanticColors.textMuted,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                                const Spacer(),
+                                if (_searchQuery.isNotEmpty)
+                                  GestureDetector(
+                                    onTap: () {
+                                      _searchController.clear();
+                                      setState(() => _searchQuery = '');
+                                    },
+                                    child: const Text(
+                                      'Clear',
+                                      style: TextStyle(
+                                        color: AppTheme.primary,
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          );
+                        }
+                        final startup = filtered[index - 1];
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: Spacing.s3),
+                          child: _StartupCard(startup: startup),
                         );
-                      }
-                      final startup = filtered[index - 1];
-                      return Padding(
-                        padding: const EdgeInsets.only(
-                            bottom: Spacing.s3),
-                        child: _StartupCard(startup: startup),
-                      );
-                    },
-                    childCount: filtered.length + 1,
-                  ),
-                );
-              },
+                      },
+                      childCount: filtered.length + 1,
+                    ),
+                  );
+                },
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
-    ),
     );
   }
 }
@@ -313,7 +342,8 @@ class _StartupCard extends StatelessWidget {
                           child: CachedNetworkImage(
                             imageUrl: startup.logoUrl!,
                             fit: BoxFit.cover,
-                            placeholder: (context, url) => const ShimmerContainer(width: 52, height: 52),
+                            placeholder: (context, url) =>
+                                const ShimmerContainer(width: 52, height: 52),
                             errorWidget: (context, url, error) => Icon(
                               Icons.broken_image_outlined,
                               color: _accentColor,
@@ -339,7 +369,8 @@ class _StartupCard extends StatelessWidget {
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         FDRBadge(startupNumber: startup.startupNumber),
-                        if (startup.isSpecialCategory) const SpecialCategoryBadge(),
+                        if (startup.isSpecialCategory)
+                          const SpecialCategoryBadge(),
                       ],
                     ),
                     const SizedBox(height: 4),

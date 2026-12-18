@@ -45,6 +45,59 @@ class _AdminDashboardRedesignState
     final pendingAsync = ref.watch(pendingStartupsAdminProvider);
     final supportAsync = ref.watch(supportTicketsAdminProvider);
 
+    if (MediaQuery.sizeOf(context).width >= 1100) {
+      return _AdminWebDashboard(
+        userName: user.displayName,
+        metrics: adminState.metrics,
+        onProfileTap: () => context.push(RouteNames.profile),
+        onRefresh: () async {
+          ref.read(adminNotifierProvider.notifier).loadMetrics();
+          ref.invalidate(pendingStartupsAdminProvider);
+          ref.invalidate(allStartupsAdminProvider);
+          ref.invalidate(supportTicketsAdminProvider);
+          await Future.delayed(const Duration(milliseconds: 500));
+        },
+        pending: pendingAsync.when(
+          loading: () => const _PendingSkeleton(),
+          error: (e, st) => ErrorView(
+            message: e.toString(),
+            isInline: true,
+            onRetry: () => ref.invalidate(pendingStartupsAdminProvider),
+          ),
+          data: (list) => _PendingSection(startups: list),
+        ),
+        verifications: ref.watch(pendingVerificationsProvider).when(
+              loading: () => const _PendingSkeleton(),
+              error: (e, st) => ErrorView(
+                message: e.toString(),
+                isInline: true,
+                onRetry: () => ref.invalidate(pendingVerificationsProvider),
+              ),
+              data: (list) => _VerificationQueueSection(users: list),
+            ),
+        operations: ref.watch(allStartupsAdminProvider).when(
+              loading: () => const _PendingSkeleton(),
+              error: (e, st) => ErrorView(
+                message: e.toString(),
+                isInline: true,
+                onRetry: () => ref.invalidate(allStartupsAdminProvider),
+              ),
+              data: (startups) => _FundingOperationsSection(startups: startups),
+            ),
+        support: supportAsync.when(
+          loading: () => const _PendingSkeleton(),
+          error: (e, st) => _CardError(
+            message: e.toString(),
+            onRetry: () => ref.invalidate(supportTicketsAdminProvider),
+          ),
+          data: (tickets) => _SupportSection(
+            tickets: tickets,
+            onRespond: _openSupportResponseSheet,
+          ),
+        ),
+      );
+    }
+
     return Scaffold(
       backgroundColor: AppTheme.background,
       body: RefreshIndicator(
@@ -59,92 +112,93 @@ class _AdminDashboardRedesignState
         child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
-          SliverToBoxAdapter(
-            child: _Header(
-              userName: user.displayName,
-              onProfileTap: () => context.push(RouteNames.profile),
-            ),
-          ),
-          const SliverToBoxAdapter(child: SizedBox(height: 14)),
-          SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            sliver: SliverToBoxAdapter(
-              child: _MetricsGrid(metrics: adminState.metrics),
-            ),
-          ),
-          SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            sliver: SliverToBoxAdapter(
-              child: _QuickActions(),
-            ),
-          ),
-          const SliverToBoxAdapter(child: SizedBox(height: 24)),
-          SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            sliver: SliverToBoxAdapter(
-              child: pendingAsync.when(
-                loading: () => const _PendingSkeleton(),
-                error: (e, st) => ErrorView(
-                  message: e.toString(),
-                  isInline: true,
-                  onRetry: () => ref.invalidate(pendingStartupsAdminProvider),
-                ),
-                data: (list) => _PendingSection(startups: list),
+            SliverToBoxAdapter(
+              child: _Header(
+                userName: user.displayName,
+                onProfileTap: () => context.push(RouteNames.profile),
               ),
             ),
-          ),
-          const SliverToBoxAdapter(child: SizedBox(height: 24)),
-          SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            sliver: SliverToBoxAdapter(
-              child: ref.watch(pendingVerificationsProvider).when(
-                loading: () => const _PendingSkeleton(),
-                error: (e, st) => ErrorView(
-                  message: e.toString(),
-                  isInline: true,
-                  onRetry: () => ref.invalidate(pendingVerificationsProvider),
-                ),
-                data: (list) => _VerificationQueueSection(users: list),
+            const SliverToBoxAdapter(child: SizedBox(height: 14)),
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              sliver: SliverToBoxAdapter(
+                child: _MetricsGrid(metrics: adminState.metrics),
               ),
             ),
-          ),
-          const SliverToBoxAdapter(child: SizedBox(height: 24)),
-          SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            sliver: SliverToBoxAdapter(
-              child: ref.watch(allStartupsAdminProvider).when(
-                    loading: () => const _PendingSkeleton(),
-                    error: (e, st) => ErrorView(
-                      message: e.toString(),
-                      isInline: true,
-                      onRetry: () => ref.invalidate(allStartupsAdminProvider),
-                    ),
-                    data: (startups) =>
-                        _FundingOperationsSection(startups: startups),
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              sliver: SliverToBoxAdapter(
+                child: _QuickActions(),
+              ),
+            ),
+            const SliverToBoxAdapter(child: SizedBox(height: 24)),
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              sliver: SliverToBoxAdapter(
+                child: pendingAsync.when(
+                  loading: () => const _PendingSkeleton(),
+                  error: (e, st) => ErrorView(
+                    message: e.toString(),
+                    isInline: true,
+                    onRetry: () => ref.invalidate(pendingStartupsAdminProvider),
                   ),
-            ),
-          ),
-          const SliverToBoxAdapter(child: SizedBox(height: 24)),
-          SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            sliver: SliverToBoxAdapter(
-              child: supportAsync.when(
-                loading: () => const _PendingSkeleton(),
-                error: (e, st) => _CardError(
-                  message: e.toString(),
-                  onRetry: () => ref.invalidate(supportTicketsAdminProvider),
-                ),
-                data: (tickets) => _SupportSection(
-                  tickets: tickets,
-                  onRespond: _openSupportResponseSheet,
+                  data: (list) => _PendingSection(startups: list),
                 ),
               ),
             ),
-          ),
-          const SliverToBoxAdapter(child: SizedBox(height: 40)),
-        ],
+            const SliverToBoxAdapter(child: SizedBox(height: 24)),
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              sliver: SliverToBoxAdapter(
+                child: ref.watch(pendingVerificationsProvider).when(
+                      loading: () => const _PendingSkeleton(),
+                      error: (e, st) => ErrorView(
+                        message: e.toString(),
+                        isInline: true,
+                        onRetry: () =>
+                            ref.invalidate(pendingVerificationsProvider),
+                      ),
+                      data: (list) => _VerificationQueueSection(users: list),
+                    ),
+              ),
+            ),
+            const SliverToBoxAdapter(child: SizedBox(height: 24)),
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              sliver: SliverToBoxAdapter(
+                child: ref.watch(allStartupsAdminProvider).when(
+                      loading: () => const _PendingSkeleton(),
+                      error: (e, st) => ErrorView(
+                        message: e.toString(),
+                        isInline: true,
+                        onRetry: () => ref.invalidate(allStartupsAdminProvider),
+                      ),
+                      data: (startups) =>
+                          _FundingOperationsSection(startups: startups),
+                    ),
+              ),
+            ),
+            const SliverToBoxAdapter(child: SizedBox(height: 24)),
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              sliver: SliverToBoxAdapter(
+                child: supportAsync.when(
+                  loading: () => const _PendingSkeleton(),
+                  error: (e, st) => _CardError(
+                    message: e.toString(),
+                    onRetry: () => ref.invalidate(supportTicketsAdminProvider),
+                  ),
+                  data: (tickets) => _SupportSection(
+                    tickets: tickets,
+                    onRespond: _openSupportResponseSheet,
+                  ),
+                ),
+              ),
+            ),
+            const SliverToBoxAdapter(child: SizedBox(height: 40)),
+          ],
+        ),
       ),
-    ),
     );
   }
 
@@ -272,6 +326,447 @@ class _AdminDashboardRedesignState
   }
 }
 
+class _AdminWebDashboard extends StatelessWidget {
+  final String userName;
+  final Map<String, dynamic>? metrics;
+  final VoidCallback onProfileTap;
+  final Future<void> Function() onRefresh;
+  final Widget pending;
+  final Widget verifications;
+  final Widget operations;
+  final Widget support;
+
+  const _AdminWebDashboard({
+    required this.userName,
+    required this.metrics,
+    required this.onProfileTap,
+    required this.onRefresh,
+    required this.pending,
+    required this.verifications,
+    required this.operations,
+    required this.support,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFF4F7FB),
+      body: RefreshIndicator(
+        onRefresh: onRefresh,
+        color: AppTheme.primary,
+        child: CustomScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          slivers: [
+            SliverToBoxAdapter(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1440),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(42, 34, 42, 10),
+                    child: _AdminWebHeader(
+                      userName: userName,
+                      onProfileTap: onProfileTap,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            SliverToBoxAdapter(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1440),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(42, 22, 42, 48),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Platform overview',
+                          style: TextStyle(
+                            fontSize: 30,
+                            fontWeight: FontWeight.w800,
+                            color: AppTheme.textPrimary,
+                            letterSpacing: -0.7,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        const Text(
+                          'Monitor Funderaa activity, review submissions, and keep operations moving.',
+                          style: TextStyle(
+                            color: AppTheme.textMuted,
+                            fontSize: 14,
+                          ),
+                        ),
+                        const SizedBox(height: 28),
+                        _WebMetricsRow(metrics: metrics),
+                        const SizedBox(height: 30),
+                        const _WebQuickManagement(),
+                        const SizedBox(height: 30),
+                        const _WebSectionHeading(
+                          title: 'Review workspace',
+                          subtitle:
+                              'Items that need an administrator’s attention.',
+                        ),
+                        const SizedBox(height: 14),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(child: _WebPanel(child: pending)),
+                            const SizedBox(width: 20),
+                            Expanded(child: _WebPanel(child: verifications)),
+                          ],
+                        ),
+                        const SizedBox(height: 28),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                                flex: 3, child: _WebPanel(child: operations)),
+                            const SizedBox(width: 20),
+                            Expanded(flex: 2, child: _WebPanel(child: support)),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AdminWebHeader extends StatelessWidget {
+  final String userName;
+  final VoidCallback onProfileTap;
+
+  const _AdminWebHeader({
+    required this.userName,
+    required this.onProfileTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Container(
+          width: 48,
+          height: 48,
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Color(0xFF2563EB), Color(0xFF60A5FA)],
+            ),
+            borderRadius: BorderRadius.circular(15),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x333B82F6),
+                blurRadius: 18,
+                offset: Offset(0, 8),
+              ),
+            ],
+          ),
+          child: const Icon(Icons.admin_panel_settings_rounded,
+              color: Colors.white, size: 25),
+        ),
+        const SizedBox(width: 14),
+        const Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'FUNDERAA  /  ADMIN',
+              style: TextStyle(
+                color: AppTheme.primary,
+                fontSize: 11,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 1.2,
+              ),
+            ),
+            SizedBox(height: 3),
+            Text(
+              'Operations center',
+              style: TextStyle(
+                color: AppTheme.textPrimary,
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ],
+        ),
+        const Spacer(),
+        Tooltip(
+          message: 'Notifications',
+          child: InkWell(
+            onTap: () => context.push(RouteNames.notifications),
+            borderRadius: BorderRadius.circular(999),
+            child: const NotificationBell(onLight: true),
+          ),
+        ),
+        const SizedBox(width: 18),
+        InkWell(
+          onTap: onProfileTap,
+          borderRadius: BorderRadius.circular(30),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            child: Row(
+              children: [
+                CircleAvatar(
+                  radius: 18,
+                  backgroundColor: const Color(0xFFE0ECFF),
+                  child: Text(
+                    userName.isEmpty ? 'A' : userName[0].toUpperCase(),
+                    style: const TextStyle(
+                      color: AppTheme.primary,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Text(
+                  userName,
+                  style: const TextStyle(
+                    color: AppTheme.textPrimary,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(width: 4),
+                const Icon(Icons.keyboard_arrow_down_rounded,
+                    color: AppTheme.textMuted, size: 18),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _WebMetricsRow extends StatelessWidget {
+  final Map<String, dynamic>? metrics;
+
+  const _WebMetricsRow({required this.metrics});
+
+  @override
+  Widget build(BuildContext context) {
+    final cards = [
+      _MetricCard(
+        label: 'Total users',
+        value: metrics?['totalUsers']?.toString() ?? '—',
+        icon: Icons.group_outlined,
+        color: AppTheme.primary,
+        bg: const Color(0xFFE0ECFF),
+      ),
+      _MetricCard(
+        label: 'Active startups',
+        value: metrics?['totalStartups']?.toString() ?? '—',
+        icon: Icons.rocket_launch_outlined,
+        color: const Color(0xFF7C3AED),
+        bg: const Color(0xFFF0E9FF),
+      ),
+      _MetricCard(
+        label: 'Capital raised',
+        value: AppFormatters.currencyCompact(
+          (metrics?['totalRaised'] as num?)?.toDouble() ?? 0,
+        ),
+        icon: Icons.account_balance_wallet_outlined,
+        color: const Color(0xFF059669),
+        bg: const Color(0xFFDDF8EE),
+      ),
+      _MetricCard(
+        label: 'Pending review',
+        value: metrics?['pendingStartups']?.toString() ?? '—',
+        icon: Icons.pending_actions_rounded,
+        color: const Color(0xFFD97706),
+        bg: const Color(0xFFFFF1D6),
+      ),
+    ];
+    return Row(
+      children: [
+        for (int i = 0; i < cards.length; i++) ...[
+          Expanded(child: cards[i]),
+          if (i != cards.length - 1) const SizedBox(width: 16),
+        ],
+      ],
+    );
+  }
+}
+
+class _WebQuickManagement extends StatelessWidget {
+  const _WebQuickManagement();
+
+  @override
+  Widget build(BuildContext context) {
+    final actions = [
+      (
+        'Payments',
+        'Review payment submissions',
+        Icons.payments_outlined,
+        RouteNames.adminPaymentReview,
+        const Color(0xFF2563EB),
+      ),
+      (
+        'Distributions',
+        'Profit pool, claims & payouts',
+        Icons.account_balance_outlined,
+        RouteNames.adminProfitDistribution,
+        const Color(0xFF0EA5E9),
+      ),
+      (
+        'Settings',
+        'Payment configuration',
+        Icons.tune_rounded,
+        RouteNames.adminPaymentSettings,
+        const Color(0xFF0891B2),
+      ),
+      (
+        'Queue',
+        'Pending startup reviews',
+        Icons.fact_check_outlined,
+        RouteNames.adminPanel,
+        const Color(0xFFD97706),
+      ),
+      (
+        'Verify',
+        'Identity verification queue',
+        Icons.verified_user_outlined,
+        RouteNames.adminVerifications,
+        const Color(0xFF059669),
+      ),
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Quick management',
+          style: TextStyle(
+            color: AppTheme.textPrimary,
+            fontSize: 18,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        const SizedBox(height: 4),
+        const Text(
+          'Jump directly into the areas that keep the platform moving.',
+          style: TextStyle(color: AppTheme.textMuted, fontSize: 13),
+        ),
+        const SizedBox(height: 14),
+        Wrap(
+          spacing: 12,
+          runSpacing: 12,
+          children: actions
+              .map(
+                (action) => SizedBox(
+                  width: 220,
+                  child: Material(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    child: InkWell(
+                      onTap: () => context.push(action.$4),
+                      borderRadius: BorderRadius.circular(16),
+                      child: Padding(
+                        padding: const EdgeInsets.all(15),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 38,
+                              height: 38,
+                              decoration: BoxDecoration(
+                                color: action.$5.withValues(alpha: 0.11),
+                                borderRadius: BorderRadius.circular(11),
+                              ),
+                              child:
+                                  Icon(action.$3, color: action.$5, size: 20),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(action.$1,
+                                      style: const TextStyle(
+                                          color: AppTheme.textPrimary,
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w800)),
+                                  const SizedBox(height: 3),
+                                  Text(action.$2,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                          color: AppTheme.textMuted,
+                                          fontSize: 10)),
+                                ],
+                              ),
+                            ),
+                            const Icon(Icons.arrow_forward_ios_rounded,
+                                size: 12, color: AppTheme.textMuted),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              )
+              .toList(),
+        ),
+      ],
+    );
+  }
+}
+
+class _WebPanel extends StatelessWidget {
+  final Widget child;
+
+  const _WebPanel({required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(22),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x0D0F172A),
+            blurRadius: 20,
+            offset: Offset(0, 8),
+          ),
+        ],
+      ),
+      child: child,
+    );
+  }
+}
+
+class _WebSectionHeading extends StatelessWidget {
+  final String title;
+  final String subtitle;
+
+  const _WebSectionHeading({required this.title, required this.subtitle});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(title,
+            style: const TextStyle(
+                color: AppTheme.textPrimary,
+                fontSize: 17,
+                fontWeight: FontWeight.w800)),
+        const SizedBox(height: 4),
+        Text(subtitle,
+            style: const TextStyle(color: AppTheme.textMuted, fontSize: 12)),
+      ],
+    );
+  }
+}
+
 class _Header extends StatelessWidget {
   final String userName;
   final VoidCallback onProfileTap;
@@ -346,9 +841,9 @@ class _Header extends StatelessWidget {
               width: 36,
               height: 36,
               decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.08),
+                color: Colors.white.withValues(alpha: 0.08),
                 shape: BoxShape.circle,
-                border: Border.all(color: Colors.white.withOpacity(0.2)),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
               ),
               child: const Icon(Icons.person_outline,
                   color: Colors.white, size: 18),
@@ -453,7 +948,7 @@ class _MetricCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppTheme.surface,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppTheme.border.withOpacity(0.7)),
+        border: Border.all(color: AppTheme.border.withValues(alpha: 0.7)),
         boxShadow: AppTheme.softShadow,
       ),
       child: Column(
@@ -514,7 +1009,8 @@ class _PendingSection extends StatelessWidget {
             decoration: BoxDecoration(
               color: AppTheme.successLight,
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: AppTheme.success.withOpacity(0.35)),
+              border:
+                  Border.all(color: AppTheme.success.withValues(alpha: 0.35)),
             ),
             child: const Text(
               'All clear. No pending startups right now.',
@@ -535,8 +1031,8 @@ class _PendingSection extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: AppTheme.surface,
                       borderRadius: BorderRadius.circular(18),
-                      border:
-                          Border.all(color: AppTheme.border.withOpacity(0.7)),
+                      border: Border.all(
+                          color: AppTheme.border.withValues(alpha: 0.7)),
                       boxShadow: AppTheme.softShadow,
                     ),
                     child: Row(
@@ -643,6 +1139,19 @@ class _QuickActions extends StatelessWidget {
             const SizedBox(width: 12),
             Expanded(
               child: _QuickActionCard(
+                label: 'Distributions',
+                icon: Icons.account_balance_outlined,
+                color: const Color(0xFF0EA5E9),
+                onTap: () => WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (context.mounted) {
+                    context.push(RouteNames.adminProfitDistribution);
+                  }
+                }),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: _QuickActionCard(
                 label: 'Settings',
                 icon: Icons.settings_suggest_outlined,
                 color: const Color(0xFF6366F1),
@@ -697,7 +1206,7 @@ class _QuickActionCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: AppTheme.surface,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppTheme.border.withOpacity(0.5)),
+          border: Border.all(color: AppTheme.border.withValues(alpha: 0.5)),
           boxShadow: AppTheme.softShadow,
         ),
         child: Column(
@@ -879,7 +1388,8 @@ class _SupportSection extends StatelessWidget {
             decoration: BoxDecoration(
               color: AppTheme.successLight,
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: AppTheme.success.withOpacity(0.35)),
+              border:
+                  Border.all(color: AppTheme.success.withValues(alpha: 0.35)),
             ),
             child: const Text(
               'No support requests at the moment.',
@@ -920,7 +1430,7 @@ class _SupportTicketCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppTheme.surface,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppTheme.border.withOpacity(0.6)),
+        border: Border.all(color: AppTheme.border.withValues(alpha: 0.6)),
         boxShadow: AppTheme.softShadow,
       ),
       child: Column(
@@ -996,7 +1506,7 @@ class _SupportTicketMeta extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppTheme.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppTheme.border.withOpacity(0.6)),
+        border: Border.all(color: AppTheme.border.withValues(alpha: 0.6)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1058,7 +1568,7 @@ class _SupportStatusChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.12),
+        color: color.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(10),
       ),
       child: Text(
@@ -1120,7 +1630,7 @@ class _AdminStartupOperationCard extends ConsumerWidget {
       decoration: BoxDecoration(
         color: AppTheme.surface,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppTheme.border.withOpacity(0.5)),
+        border: Border.all(color: AppTheme.border.withValues(alpha: 0.5)),
         boxShadow: AppTheme.softShadow,
       ),
       child: Material(
@@ -1232,7 +1742,7 @@ class _StartupOperationsBottomSheet extends ConsumerWidget {
                   onPressed: () => Navigator.pop(context),
                   icon: const Icon(Icons.close),
                   style: IconButton.styleFrom(
-                    backgroundColor: AppTheme.border.withOpacity(0.1),
+                    backgroundColor: AppTheme.border.withValues(alpha: 0.1),
                   ),
                 ),
               ],
@@ -1275,7 +1785,7 @@ class _EmptyRoundsState extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Icon(Icons.account_balance_wallet_outlined,
-              size: 64, color: AppTheme.textMuted.withOpacity(0.2)),
+              size: 64, color: AppTheme.textMuted.withValues(alpha: 0.2)),
           const SizedBox(height: 16),
           const Text(
             'No funding rounds yet',
@@ -1318,7 +1828,7 @@ class _AdminRoundOperationCard extends ConsumerWidget {
       decoration: BoxDecoration(
         color: AppTheme.surface,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppTheme.border.withOpacity(0.5)),
+        border: Border.all(color: AppTheme.border.withValues(alpha: 0.5)),
         boxShadow: AppTheme.softShadow,
       ),
       child: Material(
@@ -1336,7 +1846,7 @@ class _AdminRoundOperationCard extends ConsumerWidget {
                       width: 40,
                       height: 40,
                       decoration: BoxDecoration(
-                        color: statusColor.withOpacity(0.1),
+                        color: statusColor.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Icon(Icons.account_balance_wallet_outlined,
@@ -1362,7 +1872,7 @@ class _AdminRoundOperationCard extends ConsumerWidget {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 8, vertical: 4),
                       decoration: BoxDecoration(
-                        color: statusColor.withOpacity(0.1),
+                        color: statusColor.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(
@@ -1380,11 +1890,11 @@ class _AdminRoundOperationCard extends ConsumerWidget {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    _RoundStat(
+                    _roundStat(
                         'Raised', AppFormatters.currency(round.raisedAmount)),
-                    _RoundStat(
+                    _roundStat(
                         'Target', AppFormatters.currency(round.targetAmount)),
-                    _RoundStat('Investors', round.investorCount.toString()),
+                    _roundStat('Investors', round.investorCount.toString()),
                   ],
                 ),
                 const SizedBox(height: 12),
@@ -1392,7 +1902,7 @@ class _AdminRoundOperationCard extends ConsumerWidget {
                   borderRadius: BorderRadius.circular(4),
                   child: LinearProgressIndicator(
                     value: round.progressPercent / 100,
-                    backgroundColor: AppTheme.border.withOpacity(0.5),
+                    backgroundColor: AppTheme.border.withValues(alpha: 0.5),
                     color: AppTheme.success,
                     minHeight: 6,
                   ),
@@ -1446,7 +1956,7 @@ class _AdminRoundOperationCard extends ConsumerWidget {
     );
   }
 
-  Widget _RoundStat(String label, String value) {
+  Widget _roundStat(String label, String value) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1515,9 +2025,9 @@ class _InvestmentDetailsBottomSheet extends ConsumerWidget {
                     return Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        _DetailMetric('Round Valuation',
+                        _detailMetric('Round Valuation',
                             AppFormatters.currency(round.valuation ?? 0)),
-                        _DetailMetric(
+                        _detailMetric(
                             'Current Valuation',
                             AppFormatters.currency(
                                 (s.valuation ?? 0).toDouble())),
@@ -1562,16 +2072,22 @@ class _InvestmentDetailsBottomSheet extends ConsumerWidget {
                         final currentShareValue =
                             (sharePercentage / 100) * currentValuation;
 
-                        return Container(
-                          padding: const EdgeInsets.all(16),
-                          decoration: BoxDecoration(
-                            color: AppTheme.surface,
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(
-                                color: AppTheme.border.withOpacity(0.5)),
-                          ),
-                          child: Column(
-                            children: [
+                        return InkWell(
+                          onTap: () {
+                            Navigator.of(context).pop();
+                            context.push(RouteNames.adminProfitDistribution);
+                          },
+                          borderRadius: BorderRadius.circular(16),
+                          child: Container(
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              color: AppTheme.surface,
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(
+                                  color: AppTheme.border.withValues(alpha: 0.5)),
+                            ),
+                            child: Column(
+                              children: [
                               Row(
                                 children: [
                                   Container(
@@ -1644,6 +2160,7 @@ class _InvestmentDetailsBottomSheet extends ConsumerWidget {
                               ],
                             ],
                           ),
+                          ),
                         );
                       },
                     );
@@ -1657,7 +2174,7 @@ class _InvestmentDetailsBottomSheet extends ConsumerWidget {
     );
   }
 
-  Widget _DetailMetric(String label, String value) {
+  Widget _detailMetric(String label, String value) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1700,7 +2217,7 @@ class _VerificationQueueSection extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                 decoration: BoxDecoration(
-                  color: AppTheme.error.withOpacity(0.1),
+                  color: AppTheme.error.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(
@@ -1722,7 +2239,7 @@ class _VerificationQueueSection extends StatelessWidget {
             decoration: BoxDecoration(
               color: AppTheme.surface,
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: AppTheme.border.withOpacity(0.5)),
+              border: Border.all(color: AppTheme.border.withValues(alpha: 0.5)),
             ),
             child: const Row(
               children: [
@@ -1749,14 +2266,20 @@ class _VerificationQueueSection extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: AppTheme.surface,
                       borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: AppTheme.border.withOpacity(0.5)),
+                      border: Border.all(
+                          color: AppTheme.border.withValues(alpha: 0.5)),
                     ),
                     child: Row(
                       children: [
                         CircleAvatar(
                           radius: 18,
-                          backgroundImage: user.photoUrl != null ? NetworkImage(user.photoUrl!) : null,
-                          child: user.photoUrl == null ? Text(user.displayName[0], style: const TextStyle(fontSize: 12)) : null,
+                          backgroundImage: user.photoUrl != null
+                              ? NetworkImage(user.photoUrl!)
+                              : null,
+                          child: user.photoUrl == null
+                              ? Text(user.displayName[0],
+                                  style: const TextStyle(fontSize: 12))
+                              : null,
                         ),
                         const SizedBox(width: 12),
                         Expanded(
@@ -1765,16 +2288,19 @@ class _VerificationQueueSection extends StatelessWidget {
                             children: [
                               Text(
                                 user.displayName,
-                                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w800, fontSize: 13),
                               ),
                               Text(
                                 user.email,
-                                style: const TextStyle(color: AppTheme.textMuted, fontSize: 11),
+                                style: const TextStyle(
+                                    color: AppTheme.textMuted, fontSize: 11),
                               ),
                             ],
                           ),
                         ),
-                        const Icon(Icons.chevron_right, size: 18, color: AppTheme.textMuted),
+                        const Icon(Icons.chevron_right,
+                            size: 18, color: AppTheme.textMuted),
                       ],
                     ),
                   ),

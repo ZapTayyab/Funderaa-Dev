@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../domain/round_notifier.dart';
 import '../../auth/domain/auth_notifier.dart';
+import '../../../core/constants/breakpoints.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/constants/app_sizes.dart';
 import '../../../core/utils/formatters.dart';
@@ -15,6 +16,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import '../../../shared/widgets/shimmer_loading.dart';
 
 import '../../investments/domain/payment_notifier.dart';
+import 'widgets/round_detail_desktop.dart';
 
 class RoundDetailScreen extends ConsumerWidget {
   final String startupId;
@@ -42,7 +44,29 @@ class RoundDetailScreen extends ConsumerWidget {
         final isInvestor = user?.role == UserRole.investor;
         final isAdmin = user?.role == UserRole.admin;
         final canInvest = isInvestor && r.isOpen;
-        final canRelease = isAdmin && r.status.name == 'closed' && r.settlementStatus != 'released';
+        final canRelease = isAdmin &&
+            r.status.name == 'closed' &&
+            r.settlementStatus != 'released';
+
+        if (MediaQuery.sizeOf(context).width >= kDesktopBreakpoint) {
+          return RoundDetailDesktopView(
+            round: r,
+            canInvest: canInvest,
+            canRelease: canRelease,
+            isAdmin: isAdmin,
+            onBack: () {
+              if (context.canPop()) {
+                context.pop();
+              } else {
+                context.go('/startups/${r.startupId}');
+              }
+            },
+            onInvest: () => context.push(
+              '/startups/$startupId/rounds/$roundId/invest',
+            ),
+            onRelease: () => _releaseFunds(context, ref, r),
+          );
+        }
 
         return Scaffold(
           appBar: AppBar(
@@ -60,7 +84,8 @@ class RoundDetailScreen extends ConsumerWidget {
                           width: 32,
                           height: 32,
                           fit: BoxFit.cover,
-                          placeholder: (context, url) => const ShimmerContainer(width: 32, height: 32),
+                          placeholder: (context, url) =>
+                              const ShimmerContainer(width: 32, height: 32),
                         ),
                       ),
                     ),
@@ -82,8 +107,8 @@ class RoundDetailScreen extends ConsumerWidget {
                   AppButton(
                     label:
                         'Invest Now — Min ${AppFormatters.currencyCompact(r.minInvestment)}',
-                    onPressed: () => context.push(
-                        '/startups/$startupId/rounds/$roundId/invest'),
+                    onPressed: () => context
+                        .push('/startups/$startupId/rounds/$roundId/invest'),
                   ),
                 if (canRelease)
                   Padding(
@@ -91,66 +116,85 @@ class RoundDetailScreen extends ConsumerWidget {
                     child: AppButton(
                       label: 'Release Funds to Startup',
                       variant: AppButtonVariant.primary,
-                      onPressed: () async {
-                        final confirmed = await showDialog<bool>(
-                          context: context,
-                          builder: (ctx) => AlertDialog(
-                            backgroundColor: const Color(0xFF111827),
-                            title: const Text('Release Funds?', style: TextStyle(color: Colors.white)),
-                            content: Text(
-                              'This will release total ${AppFormatters.currencyCompact(r.raisedAmount)} to the startup. This action is irreversible and will be logged on the blockchain.',
-                              style: const TextStyle(color: Colors.white70),
-                            ),
-                            actions: [
-                              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-                              TextButton(
-                                onPressed: () => Navigator.pop(ctx, true),
-                                style: TextButton.styleFrom(foregroundColor: Colors.green),
-                                child: const Text('Release Funds'),
-                              ),
-                            ],
-                          ),
-                        );
-
-                        if (confirmed == true) {
-                          try {
-                            await ref.read(paymentRepositoryProvider).releaseFundsToStartup(r.id);
-                            if (context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text('Funds released successfully!')),
-                              );
-                            }
-                          } catch (e) {
-                            if (context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
-                              );
-                            }
-                          }
-                        }
-                      },
+                      onPressed: () => _releaseFunds(context, ref, r),
                     ),
                   ),
                 if (isAdmin && r.settlementStatus == 'released')
-                   Container(
-                     width: double.infinity,
-                     padding: const EdgeInsets.all(16),
-                     margin: const EdgeInsets.only(top: 16),
-                     decoration: BoxDecoration(color: Colors.green.withOpacity(0.1), borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.green.withOpacity(0.3))),
-                     child: const Row(
-                       children: [
-                         Icon(Icons.check_circle, color: Colors.green),
-                         SizedBox(width: 12),
-                         Text('Funds have been released to startup', style: TextStyle(color: Colors.green, fontWeight: FontWeight.bold)),
-                       ],
-                     ),
-                   ),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(16),
+                    margin: const EdgeInsets.only(top: 16),
+                    decoration: BoxDecoration(
+                        color: Colors.green.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                            color: Colors.green.withValues(alpha: 0.3))),
+                    child: const Row(
+                      children: [
+                        Icon(Icons.check_circle, color: Colors.green),
+                        SizedBox(width: 12),
+                        Text('Funds have been released to startup',
+                            style: TextStyle(
+                                color: Colors.green,
+                                fontWeight: FontWeight.bold)),
+                      ],
+                    ),
+                  ),
               ],
             ),
           ),
         );
       },
     );
+  }
+}
+
+Future<void> _releaseFunds(
+  BuildContext context,
+  WidgetRef ref,
+  FundingRoundModel round,
+) async {
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      backgroundColor: const Color(0xFF111827),
+      title: const Text(
+        'Release Funds?',
+        style: TextStyle(color: Colors.white),
+      ),
+      content: Text(
+        'This will release total ${AppFormatters.currencyCompact(round.raisedAmount)} to the startup. This action is irreversible and will be logged on the blockchain.',
+        style: const TextStyle(color: Colors.white70),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx, false),
+          child: const Text('Cancel'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(ctx, true),
+          style: TextButton.styleFrom(foregroundColor: Colors.green),
+          child: const Text('Release Funds'),
+        ),
+      ],
+    ),
+  );
+
+  if (confirmed != true) return;
+
+  try {
+    await ref.read(paymentRepositoryProvider).releaseFundsToStartup(round.id);
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Funds released successfully!')),
+      );
+    }
+  } catch (e) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
+      );
+    }
   }
 }
 
@@ -190,7 +234,9 @@ class _RoundStats extends StatelessWidget {
               label: 'Progress',
               value: AppFormatters.percentage(round.progressPercent),
               icon: Icons.pie_chart_outline,
-              color: round.progressPercent >= 100 ? AppTheme.success : AppTheme.secondary,
+              color: round.progressPercent >= 100
+                  ? AppTheme.success
+                  : AppTheme.secondary,
             ),
           ],
         ),
@@ -202,7 +248,9 @@ class _RoundStats extends StatelessWidget {
             minHeight: 12,
             backgroundColor: AppTheme.surfaceVariant,
             valueColor: AlwaysStoppedAnimation<Color>(
-                round.progressPercent >= 100 ? AppTheme.success : AppTheme.primary),
+                round.progressPercent >= 100
+                    ? AppTheme.success
+                    : AppTheme.primary),
           ),
         ),
       ],
@@ -231,14 +279,14 @@ class _MetricTile extends StatelessWidget {
         color: AppTheme.surface,
         borderRadius: BorderRadius.circular(16),
         boxShadow: AppTheme.softShadow,
-        border: Border.all(color: AppTheme.border.withOpacity(0.5)),
+        border: Border.all(color: AppTheme.border.withValues(alpha: 0.5)),
       ),
       child: Row(
         children: [
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: (color ?? AppTheme.textMuted).withOpacity(0.1),
+              color: (color ?? AppTheme.textMuted).withValues(alpha: 0.1),
               shape: BoxShape.circle,
             ),
             child: Icon(icon, size: 18, color: color ?? AppTheme.textMuted),
@@ -287,10 +335,10 @@ class _RoundInfo extends StatelessWidget {
       children: [
         Text('DETAILS', style: AppTheme.sectionLabel),
         const SizedBox(height: 12),
-        _InfoRow('Minimum Investment',
-            AppFormatters.currency(round.minInvestment)),
-        _InfoRow('Remaining',
-            AppFormatters.currencyCompact(round.remainingAmount)),
+        _InfoRow(
+            'Minimum Investment', AppFormatters.currency(round.minInvestment)),
+        _InfoRow(
+            'Remaining', AppFormatters.currencyCompact(round.remainingAmount)),
         _InfoRow('Deadline', AppFormatters.date(round.deadline)),
         _InfoRow('Status', round.status.displayName),
       ],

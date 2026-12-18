@@ -23,8 +23,6 @@ class ProfileScreen extends ConsumerStatefulWidget {
 class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   final _formKey = GlobalKey<FormState>();
   late TextEditingController _nameController;
-  bool _notificationsEnabled = true;
-  bool _twoFactorEnabled = false;
 
   @override
   void initState() {
@@ -286,26 +284,17 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 _SettingsTile(
                   icon: Icons.security_rounded,
                   title: 'Two-Factor Authentication',
-                  subtitle: _twoFactorEnabled ? 'Enabled' : 'Recommended',
-                  trailing: Switch.adaptive(
-                    value: _twoFactorEnabled,
-                    activeColor: AppTheme.primary,
-                    onChanged: (v) => setState(() => _twoFactorEnabled = v),
-                  ),
-                  onTap: () =>
-                      setState(() => _twoFactorEnabled = !_twoFactorEnabled),
+                  subtitle: 'Secure sign-in is coming soon',
+                  trailing: const _ComingSoonBadge(),
+                  onTap: () => _showComingSoon('Two-Factor Authentication'),
                 ),
                 const _Divider(),
                 _SettingsTile(
                   icon: Icons.notifications_none_rounded,
                   title: 'Push Notifications',
-                  trailing: Switch.adaptive(
-                    value: _notificationsEnabled,
-                    activeColor: AppTheme.primary,
-                    onChanged: (v) => setState(() => _notificationsEnabled = v),
-                  ),
-                  onTap: () => setState(
-                      () => _notificationsEnabled = !_notificationsEnabled),
+                  subtitle: 'Alerts are coming soon',
+                  trailing: const _ComingSoonBadge(),
+                  onTap: () => _showComingSoon('Push Notifications'),
                 ),
               ],
             ),
@@ -498,6 +487,29 @@ class _SettingsTile extends StatelessWidget {
                 ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ComingSoonBadge extends StatelessWidget {
+  const _ComingSoonBadge();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      decoration: BoxDecoration(
+        color: AppTheme.primaryLight,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: const Text(
+        'Coming soon',
+        style: TextStyle(
+          color: AppTheme.primary,
+          fontSize: 10,
+          fontWeight: FontWeight.w700,
         ),
       ),
     );

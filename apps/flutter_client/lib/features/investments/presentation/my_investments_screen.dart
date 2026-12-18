@@ -1,19 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../services/firebase_service.dart';
 import '../../auth/domain/auth_notifier.dart';
+import '../../funding_rounds/domain/round_notifier.dart';
+import '../data/profit_withdrawal_repository.dart';
 import '../domain/investment_notifier.dart';
-import '../../../core/routing/route_names.dart';
+import '../domain/ownership_calculator.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../shared/models/investment_model.dart';
 import '../../../shared/widgets/error_view.dart';
 import '../../../shared/widgets/loading_indicator.dart';
 import '../../../shared/widgets/empty_state_view.dart';
-import '../../../shared/widgets/notification_bell.dart';
 
 class MyInvestmentsScreen extends ConsumerWidget {
   const MyInvestmentsScreen({super.key});
@@ -29,21 +29,34 @@ class MyInvestmentsScreen extends ConsumerWidget {
       backgroundColor: AppTheme.background,
       body: Column(
         children: [
-          _Header(
+          _DistributedProfitsSection(
+            userId: user.uid,
             userName: user.displayName,
-            onProfileTap: () => context.push(RouteNames.profile),
-            onNotificationsTap: () => context.push(RouteNames.notifications),
           ),
           Expanded(
             child: investmentsAsync.when(
               loading: () => const Center(child: LoadingIndicator()),
               error: (e, _) => ErrorView(
                 message: e.toString(),
-                onRetry: () =>
-                    ref.invalidate(myInvestmentsProvider(user.uid)),
+                onRetry: () => ref.invalidate(myInvestmentsProvider(user.uid)),
               ),
               data: (investments) {
-                final summary = _EarningsSummary.fromInvestments(investments);
+                final approvedInvestments = investments
+                    .where(_isApprovedInvestment)
+                    .toList(growable: false);
+                final summary =
+                    _EarningsSummary.fromInvestments(approvedInvestments);
+                if (MediaQuery.sizeOf(context).width >= 1100) {
+                  return _InvestmentsWebView(
+                    investments: investments,
+                    summary: summary,
+                    onRefresh: () async {
+                      ref.invalidate(myInvestmentsProvider(user.uid));
+                      await Future<void>.delayed(
+                          const Duration(milliseconds: 400));
+                    },
+                  );
+                }
                 if (investments.isEmpty) {
                   return ListView(
                     physics: const AlwaysScrollableScrollPhysics(),
@@ -79,7 +92,7 @@ class MyInvestmentsScreen extends ConsumerWidget {
                   child: ListView.separated(
                     padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
                     physics: const AlwaysScrollableScrollPhysics(),
-                    itemCount: investments.length + 2,
+                    itemCount: investments.length + 3,
                     separatorBuilder: (_, __) => const SizedBox(height: 12),
                     itemBuilder: (context, index) {
                       if (index == 0) {
@@ -94,10 +107,13 @@ class MyInvestmentsScreen extends ConsumerWidget {
                         );
                       }
                       if (index == 1) {
+                        return const _PaymentApprovedBanner();
+                      }
+                      if (index == 2) {
                         return const SizedBox(height: 4);
                       }
 
-                      final investment = investments[index - 2];
+                      final investment = investments[index - 3];
                       return _EarningsCard(investment: investment);
                     },
                   ),
@@ -111,123 +127,97 @@ class MyInvestmentsScreen extends ConsumerWidget {
   }
 }
 
-class _Header extends StatelessWidget {
-  final String userName;
-  final VoidCallback onProfileTap;
-  final VoidCallback onNotificationsTap;
+class _InvestmentsWebView extends StatelessWidget {
+  final List<InvestmentModel> investments;
+  final _EarningsSummary summary;
+  final Future<void> Function() onRefresh;
 
-  const _Header({
-    required this.userName,
-    required this.onProfileTap,
-    required this.onNotificationsTap,
+  const _InvestmentsWebView({
+    required this.investments,
+    required this.summary,
+    required this.onRefresh,
   });
-
-  String _greeting() {
-    final hour = DateTime.now().hour;
-    if (hour < 12) return 'morning';
-    if (hour < 17) return 'afternoon';
-    return 'evening';
-  }
-
-  String _firstName(String name) {
-    final trimmed = name.trim();
-    if (trimmed.isEmpty) return 'there';
-    return trimmed.split(RegExp(r'\s+')).first;
-  }
 
   @override
   Widget build(BuildContext context) {
-    final initials =
-        userName.trim().isNotEmpty ? userName.trim()[0].toUpperCase() : 'U';
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: EdgeInsets.fromLTRB(
-        20,
-        MediaQuery.of(context).padding.top + 20,
-        20,
-        20,
-      ),
-      decoration: BoxDecoration(
-        gradient: AppTheme.entryGradient,
-        borderRadius: const BorderRadius.only(
-          bottomLeft: Radius.circular(28),
-          bottomRight: Radius.circular(28),
-        ),
-        boxShadow: AppTheme.softShadow,
-      ),
-      child: Row(
+    return RefreshIndicator(
+      onRefresh: onRefresh,
+      color: AppTheme.primary,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(42, 34, 42, 48),
         children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: const BoxDecoration(
-              gradient: AppTheme.primaryGradient,
-              shape: BoxShape.circle,
-            ),
-            child: Center(
-              child: Text(
-                initials,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 16,
-                ),
-              ),
-            ),
+          _SummaryPanel(
+            totalInvestedLabel: AppFormatters.currency(summary.totalInvested),
+            totalProfitLabel: AppFormatters.currency(summary.totalProfit),
+            distributionsLabel: summary.distributedCount.toString(),
+            hasData: investments.isNotEmpty,
           ),
-          const SizedBox(width: 12),
+          if (investments.any(_isApprovedInvestment)) ...[
+            const SizedBox(height: 14),
+            const _PaymentApprovedBanner(),
+          ],
+          const SizedBox(height: 28),
+          const Text('Investment activity',
+              style: TextStyle(
+                  color: AppTheme.textPrimary,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800)),
+          const SizedBox(height: 14),
+          if (investments.isEmpty)
+            const EmptyStateView(
+              icon: Icons.show_chart_rounded,
+              title: 'No distributions yet',
+              subtitle: 'Your verified investment activity will appear here.',
+            )
+          else
+            Wrap(
+              spacing: 18,
+              runSpacing: 18,
+              children: investments
+                  .map((investment) => SizedBox(
+                        width: 420,
+                        child: _EarningsCard(investment: investment),
+                      ))
+                  .toList(),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+bool _isApprovedInvestment(InvestmentModel investment) {
+  return investment.paymentStatus?.toLowerCase() == 'approved' &&
+      investment.status != InvestmentStatus.failed &&
+      investment.status != InvestmentStatus.refunded;
+}
+
+class _PaymentReviewNotice extends StatelessWidget {
+  const _PaymentReviewNotice();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF7E6),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFF5D58A)),
+      ),
+      child: const Row(
+        children: [
+          Icon(Icons.hourglass_top_rounded, color: Color(0xFFB7791F), size: 18),
+          SizedBox(width: 8),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  'Good ${_greeting()}, ${_firstName(userName)}',
-                  style: TextStyle(
-                    color: Colors.white.withOpacity(0.75),
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  softWrap: false,
-                ),
-                const SizedBox(height: 2),
-                const Text(
-                  'My Earnings',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.2,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  softWrap: false,
-                ),
-              ],
-            ),
-          ),
-          GestureDetector(
-            onTap: onNotificationsTap,
-            child: const NotificationBell(),
-          ),
-          const SizedBox(width: 10),
-          GestureDetector(
-            onTap: onProfileTap,
-            child: Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.08),
-                shape: BoxShape.circle,
-                border: Border.all(color: Colors.white.withOpacity(0.18)),
-              ),
-              child: const Icon(
-                Icons.person_outline_rounded,
-                size: 18,
-                color: Colors.white,
+            child: Text(
+              'Payment submitted. Your investment amount and analytics will appear after admin approval.',
+              style: TextStyle(
+                color: Color(0xFF8A6116),
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                height: 1.35,
               ),
             ),
           ),
@@ -237,20 +227,61 @@ class _Header extends StatelessWidget {
   }
 }
 
-class _EarningsCard extends StatelessWidget {
+class _PaymentApprovedBanner extends StatelessWidget {
+  const _PaymentApprovedBanner();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFE8F8F0),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFA7E4C2)),
+      ),
+      child: const Row(
+        children: [
+          Icon(Icons.verified_rounded, color: Color(0xFF16804A), size: 20),
+          SizedBox(width: 9),
+          Expanded(
+            child: Text(
+              'Payment approved. Your verified investment is now included in portfolio analytics.',
+              style: TextStyle(
+                color: Color(0xFF17643E),
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _EarningsCard extends ConsumerWidget {
   final InvestmentModel investment;
 
   const _EarningsCard({required this.investment});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final hasDistribution = (investment.distributionTxHash ?? '').isNotEmpty ||
         investment.distributionStatus == 'distributed' ||
         investment.distributionStatus == 'recorded_on_chain';
-    final isProfitAvailable = investment.distributionStatus == 'profit_available';
+    final isProfitAvailable =
+        investment.distributionStatus == 'profit_available';
     final isClaimRequested = investment.distributionStatus == 'claim_requested';
 
-    final ownershipPercent = investment.ownershipPercent ?? 0;
+    final currentRound =
+        ref.watch(roundDetailProvider(investment.roundId)).asData?.value;
+    final ownershipPercent =
+        currentRound != null && currentRound.raisedAmount > 0
+            ? OwnershipCalculator.percent(
+                investmentAmount: investment.amount,
+                raisedAmount: currentRound.raisedAmount,
+              )
+            : (investment.ownershipPercent ?? 0);
     final profitAmount = investment.profitAmountUsd ?? 0;
     final payoutMethod = investment.distributionPayoutMethod ?? 'manual';
     final payoutReference = investment.distributionPayoutReference ?? 'Pending';
@@ -314,14 +345,18 @@ class _EarningsCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 16),
-          _InfoRow(
-            label: 'Your investment',
-            value: AppFormatters.currency(investment.amount),
-          ),
-          _InfoRow(
-            label: 'Your ownership',
-            value: '${ownershipPercent.toStringAsFixed(2)}%',
-          ),
+          if (_isApprovedInvestment(investment)) ...[
+            _InfoRow(
+              label: 'Your investment',
+              value: AppFormatters.currency(investment.amount),
+            ),
+            _InfoRow(
+              label: 'Your ownership',
+              value: '${ownershipPercent.toStringAsFixed(2)}%',
+            ),
+          ] else ...[
+            const _PaymentReviewNotice(),
+          ],
           const SizedBox(height: 12),
           if (!hasDistribution) ...[
             const Text(
@@ -351,10 +386,12 @@ class _EarningsCard extends StatelessWidget {
                 value: AppFormatters.date(distributionDate),
               ),
             _InfoRow(
-              label: 'Company valuation at distribution',
-              value: AppFormatters.currency(
-                investment.companyValuationAtDistribution ?? 0,
-              ),
+              label: 'Distribution pool',
+              value: investment.distributionPoolUsd != null
+                  ? AppFormatters.currency(investment.distributionPoolUsd!)
+                  : AppFormatters.currency(
+                      investment.companyValuationAtDistribution ?? 0,
+                    ),
             ),
             const SizedBox(height: 12),
             Row(
@@ -479,7 +516,11 @@ class _EarningsCard extends StatelessWidget {
   }
 
   void _showClaimDialog(BuildContext context) {
-    final controller = TextEditingController();
+    String method = 'bank_transfer';
+    final bankNameController = TextEditingController();
+    final accountTitleController = TextEditingController();
+    final ibanController = TextEditingController();
+    final mobileController = TextEditingController();
     bool isSubmitting = false;
 
     showDialog(
@@ -488,23 +529,96 @@ class _EarningsCard extends StatelessWidget {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setState) => AlertDialog(
           title: const Text('Claim Profit'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Enter your bank account details (IBAN, Title, Bank Name) or EasyPaisa/JazzCash details to receive your funds:',
-                style: TextStyle(fontSize: 13, color: AppTheme.textSecondary),
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: controller,
-                maxLines: 3,
-                decoration: const InputDecoration(
-                  hintText: 'e.g. PK32 HABB 0000 0000 0000 0000\nBank AL Habib\nJohn Doe',
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Select your payout method and enter your details to receive funds:',
+                  style: TextStyle(fontSize: 13, color: AppTheme.textSecondary),
                 ),
-              ),
-            ],
+                const SizedBox(height: 16),
+                DropdownButtonFormField<String>(
+                  value: method,
+                  items: const [
+                    DropdownMenuItem(
+                        value: 'bank_transfer',
+                        child: Row(
+                          children: [
+                            Icon(Icons.account_balance, size: 18),
+                            SizedBox(width: 8),
+                            Text('Bank Transfer')
+                          ],
+                        )),
+                    DropdownMenuItem(
+                        value: 'easypaisa',
+                        child: Row(
+                          children: [
+                            Icon(Icons.phone_android, size: 18),
+                            SizedBox(width: 8),
+                            Text('EasyPaisa')
+                          ],
+                        )),
+                    DropdownMenuItem(
+                        value: 'jazzcash',
+                        child: Row(
+                          children: [
+                            Icon(Icons.phone_iphone, size: 18),
+                            SizedBox(width: 8),
+                            Text('JazzCash')
+                          ],
+                        )),
+                  ],
+                  onChanged: (v) =>
+                      setState(() => method = v ?? 'bank_transfer'),
+                  decoration: const InputDecoration(labelText: 'Payout Method'),
+                ),
+                const SizedBox(height: 12),
+                if (method == 'bank_transfer') ...[
+                  TextField(
+                    controller: bankNameController,
+                    decoration: const InputDecoration(
+                      labelText: 'Bank Name',
+                      hintText: 'e.g. HBL, UBL, Alfalah',
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: accountTitleController,
+                    decoration: const InputDecoration(
+                      labelText: 'Account Title',
+                      hintText: 'Full name as on bank account',
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: ibanController,
+                    decoration: const InputDecoration(
+                      labelText: 'IBAN / Account Number',
+                      hintText: 'PK32 HABB 0000 0000 0000 0000',
+                    ),
+                  ),
+                ] else ...[
+                  TextField(
+                    controller: accountTitleController,
+                    decoration: const InputDecoration(
+                      labelText: 'Account Title',
+                      hintText: 'Full name as registered',
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: mobileController,
+                    keyboardType: TextInputType.phone,
+                    decoration: const InputDecoration(
+                      labelText: 'Mobile Number',
+                      hintText: '03XXXXXXXXX',
+                    ),
+                  ),
+                ],
+              ],
+            ),
           ),
           actions: [
             TextButton(
@@ -515,22 +629,32 @@ class _EarningsCard extends StatelessWidget {
               onPressed: isSubmitting
                   ? null
                   : () async {
-                      final details = controller.text.trim();
-                      if (details.isEmpty) {
+                      final details = _buildPayoutDetails(
+                        method: method,
+                        bankName: bankNameController.text.trim(),
+                        accountTitle: accountTitleController.text.trim(),
+                        iban: ibanController.text.trim(),
+                        mobile: mobileController.text.trim(),
+                      );
+
+                      if (details == null) {
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Please enter account details')),
+                          const SnackBar(
+                              content:
+                                  Text('Please fill in all required fields')),
                         );
                         return;
                       }
 
                       setState(() => isSubmitting = true);
                       try {
-                        await _submitClaim(details);
+                        await _submitClaim(method, details);
                       } catch (e) {
                         if (ctx.mounted) {
                           setState(() => isSubmitting = false);
                           ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text('Failed to submit claim: $e')),
+                            SnackBar(
+                                content: Text('Failed to submit claim: $e')),
                           );
                         }
                         return;
@@ -539,7 +663,8 @@ class _EarningsCard extends StatelessWidget {
                       if (ctx.mounted) {
                         Navigator.pop(ctx);
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Claim submitted successfully.')),
+                          const SnackBar(
+                              content: Text('Claim submitted successfully.')),
                         );
                       }
                     },
@@ -547,7 +672,8 @@ class _EarningsCard extends StatelessWidget {
                   ? const SizedBox(
                       width: 16,
                       height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                      child: CircularProgressIndicator(
+                          strokeWidth: 2, color: Colors.white),
                     )
                   : const Text('Submit Claim'),
             ),
@@ -557,13 +683,39 @@ class _EarningsCard extends StatelessWidget {
     );
   }
 
-  Future<void> _submitClaim(String details) async {
+  Map<String, dynamic>? _buildPayoutDetails({
+    required String method,
+    required String bankName,
+    required String accountTitle,
+    required String iban,
+    required String mobile,
+  }) {
+    if (method == 'bank_transfer') {
+      if (bankName.isEmpty || accountTitle.isEmpty || iban.isEmpty) return null;
+      return {
+        'method': method,
+        'bankName': bankName,
+        'accountTitle': accountTitle,
+        'iban': iban,
+      };
+    } else {
+      if (accountTitle.isEmpty || mobile.isEmpty) return null;
+      return {
+        'method': method,
+        'accountTitle': accountTitle,
+        'mobile': mobile,
+      };
+    }
+  }
+
+  Future<void> _submitClaim(String method, Map<String, dynamic> details) async {
     await FirebaseService.firestore
         .collection(FirebaseService.investmentsCollection)
         .doc(investment.id)
         .update({
       'distributionStatus': 'claim_requested',
-      'investorAccountDetails': details,
+      'distributionPayoutMethod': method,
+      'investorPayoutDetails': details,
     });
   }
 
@@ -833,5 +985,220 @@ class _InfoRow extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+class _DistributedProfitsSection extends ConsumerWidget {
+  final String userId;
+  final String userName;
+
+  const _DistributedProfitsSection({
+    required this.userId,
+    required this.userName,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final distributionsAsync = ref.watch(investorDistributionsProvider(userId));
+    final withdrawalsAsync = ref.watch(investorWithdrawalsProvider(userId));
+
+    return distributionsAsync.when(
+      loading: () => const SizedBox.shrink(),
+      error: (_, __) => const SizedBox.shrink(),
+      data: (distributions) {
+        if (distributions.isEmpty) return const SizedBox.shrink();
+        final withdrawals = withdrawalsAsync.valueOrNull ?? [];
+        final withdrawalByDistId = <String, WithdrawalRequestRecord>{
+          for (final w in withdrawals) w.distributionId: w,
+        };
+
+        return Container(
+          margin: const EdgeInsets.fromLTRB(20, 8, 20, 8),
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: AppTheme.surface,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AppTheme.border.withValues(alpha: 0.6)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Row(
+                children: [
+                  Icon(Icons.account_balance_wallet_outlined,
+                      size: 18, color: AppTheme.success),
+                  SizedBox(width: 8),
+                  Text(
+                    'Distributed Profits & Withdrawals',
+                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              ...distributions.map((dist) {
+                final req = withdrawalByDistId[dist.id];
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              dist.startupName,
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                            Text(
+                              'Profit: ${AppFormatters.currency(dist.profitAmountUsd)}',
+                              style: const TextStyle(
+                                color: AppTheme.success,
+                                fontWeight: FontWeight.w600,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (req == null)
+                        ElevatedButton(
+                          onPressed: () => _showWithdrawalDialog(
+                            context,
+                            ref,
+                            dist: dist,
+                          ),
+                          child: const Text('Request Withdrawal'),
+                        )
+                      else if (req.status == 'pending')
+                        const Chip(
+                          label: Text('Pending Admin',
+                              style: TextStyle(fontSize: 12)),
+                        )
+                      else if (req.status == 'processing')
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Chip(
+                              label: Text('Processing',
+                                  style: TextStyle(fontSize: 12)),
+                            ),
+                            const SizedBox(width: 8),
+                            ElevatedButton(
+                              onPressed: () => ref
+                                  .read(profitWithdrawalRepositoryProvider)
+                                  .markWithdrawalSuccessful(req.id),
+                              child: const Text('Confirm Received'),
+                            ),
+                          ],
+                        )
+                      else
+                        const Chip(
+                          label: Text('Successful',
+                              style: TextStyle(
+                                  fontSize: 12, color: AppTheme.success)),
+                        ),
+                    ],
+                  ),
+                );
+              }),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _showWithdrawalDialog(
+    BuildContext context,
+    WidgetRef ref, {
+    required ProfitDistributionRecord dist,
+  }) async {
+    final bankController = TextEditingController();
+    final titleController = TextEditingController();
+    final accountController = TextEditingController();
+    final formKey = GlobalKey<FormState>();
+
+    final submitted = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('Withdraw ${AppFormatters.currency(dist.profitAmountUsd)}'),
+        content: Form(
+          key: formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextFormField(
+                controller: bankController,
+                decoration: const InputDecoration(
+                  labelText: 'Bank Name',
+                  border: OutlineInputBorder(),
+                ),
+                validator: (v) =>
+                    (v == null || v.trim().isEmpty) ? 'Required' : null,
+              ),
+              const SizedBox(height: 10),
+              TextFormField(
+                controller: titleController,
+                decoration: const InputDecoration(
+                  labelText: 'Account Title',
+                  border: OutlineInputBorder(),
+                ),
+                validator: (v) =>
+                    (v == null || v.trim().isEmpty) ? 'Required' : null,
+              ),
+              const SizedBox(height: 10),
+              TextFormField(
+                controller: accountController,
+                decoration: const InputDecoration(
+                  labelText: 'Account Number / IBAN',
+                  border: OutlineInputBorder(),
+                ),
+                validator: (v) =>
+                    (v == null || v.trim().isEmpty) ? 'Required' : null,
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              if (formKey.currentState?.validate() ?? false) {
+                Navigator.of(dialogContext).pop(true);
+              }
+            },
+            child: const Text('Submit Request'),
+          ),
+        ],
+      ),
+    );
+
+    if (submitted == true) {
+      await ref.read(profitWithdrawalRepositoryProvider).submitWithdrawalRequest(
+            distributionId: dist.id,
+            investorId: userId,
+            investorName: userName,
+            startupName: dist.startupName,
+            amountUsd: dist.profitAmountUsd,
+            bankName: bankController.text,
+            accountTitle: titleController.text,
+            accountNumber: accountController.text,
+          );
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Withdrawal request sent to Admin!'),
+          ),
+        );
+      }
+    }
+
+    bankController.dispose();
+    titleController.dispose();
+    accountController.dispose();
   }
 }

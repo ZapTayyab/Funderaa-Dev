@@ -232,20 +232,15 @@ class _PendingStartupsList extends ConsumerWidget {
             icon: Icons.check_circle_outline,
           );
         }
-        return RefreshIndicator(
+        return _AdminStartupCollection(
+          title: 'Pending review',
+          subtitle: 'Review founder submissions and approve the next cohort.',
+          startups: startups,
           onRefresh: () async {
             ref.invalidate(pendingStartupsAdminProvider);
             ref.read(adminNotifierProvider.notifier).loadMetrics();
             await Future.delayed(const Duration(milliseconds: 500));
           },
-          color: AppTheme.primary,
-          child: ListView.separated(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(AppSizes.md),
-            itemCount: startups.length,
-            separatorBuilder: (_, __) => const SizedBox(height: AppSizes.sm),
-            itemBuilder: (_, i) => _AdminStartupCard(startup: startups[i]),
-          ),
         );
       },
     );
@@ -273,19 +268,124 @@ class _AllStartupsList extends ConsumerWidget {
             icon: Icons.business_outlined,
           );
         }
-        return RefreshIndicator(
+        return _AdminStartupCollection(
+          title: 'All startups',
+          subtitle: 'Browse every company on the Funderaa platform.',
+          startups: startups,
           onRefresh: () async {
             ref.invalidate(allStartupsAdminProvider);
             ref.read(adminNotifierProvider.notifier).loadMetrics();
             await Future.delayed(const Duration(milliseconds: 500));
           },
+        );
+      },
+    );
+  }
+}
+
+class _AdminStartupCollection extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  final List<StartupModel> startups;
+  final Future<void> Function() onRefresh;
+
+  const _AdminStartupCollection({
+    required this.title,
+    required this.subtitle,
+    required this.startups,
+    required this.onRefresh,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final desktop = constraints.maxWidth >= 1000;
+        return RefreshIndicator(
+          onRefresh: onRefresh,
           color: AppTheme.primary,
-          child: ListView.separated(
+          child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(AppSizes.md),
-            itemCount: startups.length,
-            separatorBuilder: (_, __) => const SizedBox(height: AppSizes.sm),
-            itemBuilder: (_, i) => _AdminStartupCard(startup: startups[i]),
+            padding: EdgeInsets.fromLTRB(
+              desktop ? 40 : AppSizes.md,
+              desktop ? 32 : AppSizes.md,
+              desktop ? 40 : AppSizes.md,
+              40,
+            ),
+            children: [
+              Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1280),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (desktop) ...[
+                        Text(
+                          title,
+                          style: const TextStyle(
+                            color: AppTheme.textPrimary,
+                            fontSize: 28,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.5,
+                          ),
+                        ),
+                        const SizedBox(height: 5),
+                        Text(
+                          subtitle,
+                          style: const TextStyle(
+                            color: AppTheme.textMuted,
+                            fontSize: 14,
+                          ),
+                        ),
+                        const SizedBox(height: 22),
+                      ],
+                      if (desktop)
+                        Wrap(
+                          spacing: 12,
+                          runSpacing: 10,
+                          children: [
+                            _QueueSummaryChip(
+                              icon: Icons.apps_rounded,
+                              label: '${startups.length} results',
+                            ),
+                            const _QueueSummaryChip(
+                              icon: Icons.filter_alt_outlined,
+                              label: 'Live queue',
+                            ),
+                          ],
+                        ),
+                      if (desktop) const SizedBox(height: 20),
+                      if (desktop)
+                        LayoutBuilder(
+                          builder: (context, inner) {
+                            final cardWidth = (inner.maxWidth - 18) / 2;
+                            return Wrap(
+                              spacing: 18,
+                              runSpacing: 18,
+                              children: startups
+                                  .map((startup) => SizedBox(
+                                        width: cardWidth,
+                                        child: _AdminStartupCard(
+                                          startup: startup,
+                                          desktop: true,
+                                        ),
+                                      ))
+                                  .toList(),
+                            );
+                          },
+                        )
+                      else
+                        ...startups.map(
+                          (startup) => Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: _AdminStartupCard(startup: startup),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
         );
       },
@@ -293,9 +393,42 @@ class _AllStartupsList extends ConsumerWidget {
   }
 }
 
+class _QueueSummaryChip extends StatelessWidget {
+  final IconData icon;
+  final String label;
+
+  const _QueueSummaryChip({required this.icon, required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 16, color: AppTheme.primary),
+          const SizedBox(width: 7),
+          Text(label,
+              style: const TextStyle(
+                  color: AppTheme.textSecondary,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700)),
+        ],
+      ),
+    );
+  }
+}
+
 class _AdminStartupCard extends StatelessWidget {
   final StartupModel startup;
-  const _AdminStartupCard({required this.startup});
+  final bool desktop;
+
+  const _AdminStartupCard({required this.startup, this.desktop = false});
 
   Color get _statusColor => switch (startup.status) {
         StartupStatus.approved => AppTheme.success,
@@ -315,7 +448,7 @@ class _AdminStartupCard extends StatelessWidget {
       onTap: () => context.push('/admin/startups/${startup.id}'),
       accentColor: _statusColor,
       margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.all(desktop ? 20 : 16),
       child: Row(
         children: [
           Hero(

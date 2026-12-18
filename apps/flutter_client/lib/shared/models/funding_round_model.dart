@@ -54,8 +54,12 @@ class FundingRoundModel {
   double get remainingAmount =>
       (targetAmount - raisedAmount).clamp(0, targetAmount);
 
+  bool get isFullyFunded => targetAmount > 0 && raisedAmount >= targetAmount;
+
   bool get isOpen =>
-      status == RoundStatus.open && deadline.isAfter(DateTime.now());
+      status == RoundStatus.open &&
+      deadline.isAfter(DateTime.now()) &&
+      !isFullyFunded;
 
   factory FundingRoundModel.fromFirestore(DocumentSnapshot doc) {
     final data = doc.data() as Map<String, dynamic>;

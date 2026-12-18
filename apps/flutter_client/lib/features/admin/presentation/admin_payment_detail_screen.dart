@@ -9,7 +9,6 @@ import '../../../shared/models/payment_submission_model.dart';
 import '../../../shared/widgets/loading_indicator.dart';
 import '../../investments/domain/payment_notifier.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:cloud_functions/cloud_functions.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../services/blockchain_service.dart';
@@ -72,30 +71,48 @@ class _AdminPaymentDetailScreenState
 
     setState(() => _isProcessing = true);
     try {
-      await ref.read(paymentRepositoryProvider).reviewPaymentSubmission(
-            submissionId: widget.submissionId,
-            action: action,
-            adminNote: _noteController.text.trim(),
+      try {
+        await ref.read(paymentRepositoryProvider).reviewPaymentSubmission(
+              submissionId: widget.submissionId,
+              action: action,
+              adminNote: _noteController.text.trim(),
+            );
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
           );
+        }
+        return;
+      }
 
       if (action == 'approve') {
-        // Use submissionId + timestamp as a unique blockchain key to avoid
-        // "Investment already recorded" collisions on the smart contract.
-        final uniqueBlockchainKey =
-            '${widget.submissionId}_${DateTime.now().millisecondsSinceEpoch}';
+        // On-chain recording is best-effort: a failure here must not make the
+        // payment look unsuccessful. It can be re-synced from the detail view.
+        try {
+          // Use submissionId + timestamp as a unique blockchain key to avoid
+          // "Investment already recorded" collisions on the smart contract.
+          final uniqueBlockchainKey =
+              '${widget.submissionId}_${DateTime.now().millisecondsSinceEpoch}';
 
-        final receipt = await BlockchainService.recordInvestment(
-          investmentId: uniqueBlockchainKey,
-          investorId: submission.investorId,
-          startupId: submission.startupId,
-          roundId: submission.roundId,
-          amountUsd: submission.amountUsd,
-        );
+          final receipt = await BlockchainService.recordInvestment(
+            investmentId: uniqueBlockchainKey,
+            investorId: submission.investorId,
+            startupId: submission.startupId,
+            roundId: submission.roundId,
+            amountUsd: submission.amountUsd,
+          );
 
-        // Use cloud function to update the txHash (direct Firestore writes
-        // fail with PERMISSION_DENIED because the client token lacks the
-        // custom "admin" claim that the security rules require).
-        await _saveBlockchainTxHash(widget.submissionId, receipt.txHash);
+          // Use cloud function to update the txHash (direct Firestore writes
+          // fail with PERMISSION_DENIED because the client token lacks the
+          // custom "admin" claim that the security rules require).
+          await ref.read(paymentRepositoryProvider).saveBlockchainTxHash(
+                submissionId: widget.submissionId,
+                txHash: receipt.txHash,
+              );
+        } catch (e) {
+          debugPrint('Blockchain recording skipped (best-effort): $e');
+        }
       }
 
       if (mounted) {
@@ -104,32 +121,8 @@ class _AdminPaymentDetailScreenState
         );
         context.pop();
       }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
-        );
-      }
     } finally {
       if (mounted) setState(() => _isProcessing = false);
-    }
-  }
-
-  /// Saves the blockchain tx hash via a Cloud Function to bypass Firestore
-  /// security rules (which require `request.auth.token.role == "admin"`).
-  Future<void> _saveBlockchainTxHash(String submissionId, String txHash) async {
-    try {
-      final callable =
-          FirebaseFunctions.instance.httpsCallable('saveBlockchainTxHash');
-      await callable.call({'submissionId': submissionId, 'txHash': txHash});
-    } catch (e) {
-      // Fallback: if the cloud function doesn't exist yet, try updating the
-      // Firestore document directly (may fail if rules are strict).
-      debugPrint('saveBlockchainTxHash CF failed, trying direct write: $e');
-      await FirebaseFirestore.instance
-          .collection('paymentSubmissions')
-          .doc(submissionId)
-          .update({'blockchainTxHash': txHash});
     }
   }
 
@@ -327,8 +320,12 @@ class _AdminPaymentDetailScreenState
                                 roundId: submission.roundId,
                                 amountUsd: submission.amountUsd,
                               );
-                              await _saveBlockchainTxHash(
-                                  widget.submissionId, receipt.txHash);
+                              await ref
+                                  .read(paymentRepositoryProvider)
+                                  .saveBlockchainTxHash(
+                                    submissionId: widget.submissionId,
+                                    txHash: receipt.txHash,
+                                  );
                               if (!mounted) return;
                               messenger.showSnackBar(
                                 const SnackBar(

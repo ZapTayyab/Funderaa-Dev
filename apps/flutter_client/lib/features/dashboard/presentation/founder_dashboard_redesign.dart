@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/constants/breakpoints.dart';
 import '../../../core/routing/route_names.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
@@ -17,11 +18,12 @@ import '../../../shared/widgets/fdr_badge.dart';
 import '../../../shared/widgets/animated_create_round_fab.dart';
 import '../../../shared/widgets/fintech_cards.dart';
 import '../../../shared/widgets/notification_bell.dart';
+import 'widgets/founder_dashboard_desktop.dart';
+import 'widgets/startup_picker_sheet.dart';
 import '../../../shared/widgets/error_view.dart';
 import '../../../shared/widgets/app_button.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import '../../../services/blockchain_service.dart';
-import 'package:url_launcher/url_launcher.dart';
+import '../../../services/functions_service.dart';
 import '../../../features/investments/domain/investment_notifier.dart';
 import '../../../shared/models/investment_model.dart';
 
@@ -32,6 +34,19 @@ class FounderDashboardRedesign extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(authNotifierProvider).user!;
     final startupsAsync = ref.watch(founderStartupsProvider(user.uid));
+
+    if (MediaQuery.sizeOf(context).width >= kDesktopBreakpoint) {
+      return Scaffold(
+        backgroundColor: const Color(0xFFF8FAFC),
+        body: FounderDashboardDesktop(
+          userName: user.displayName,
+          startupsAsync: startupsAsync,
+          onRefresh: () => ref.invalidate(founderStartupsProvider(user.uid)),
+          profitDistributionBuilder: (startups) =>
+              ProfitDistributionPanel(startups: startups),
+        ),
+      );
+    }
 
     return Scaffold(
       backgroundColor: AppTheme.background,
@@ -44,40 +59,40 @@ class FounderDashboardRedesign extends ConsumerWidget {
               .where((s) => s.status == StartupStatus.approved)
               .toList();
 
-          return AnimatedCreateRoundFab(
-            enabled: list.isNotEmpty,
-            tooltip: list.isNotEmpty ? 'Create round' : 'No approved startup',
-            onPressed: () {
-              if (list.isEmpty) {
-                context.showSnackBar(
-                    'Create round requires an approved startup',
-                    isError: true);
-                return;
-              }
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              FloatingActionButton.extended(
+                heroTag: 'create-startup-fab',
+                onPressed: () => context.push(RouteNames.createStartup),
+                backgroundColor: AppTheme.primary,
+                foregroundColor: Colors.white,
+                icon: const Icon(Icons.add_rounded),
+                label: const Text('Create Startup'),
+              ),
+              const SizedBox(height: 12),
+              AnimatedCreateRoundFab(
+                enabled: list.isNotEmpty,
+                tooltip:
+                    list.isNotEmpty ? 'Create round' : 'No approved startup',
+                onPressed: () {
+                  if (list.isEmpty) {
+                    context.showSnackBar(
+                        'Create round requires an approved startup',
+                        isError: true);
+                    return;
+                  }
 
-              showModalBottomSheet<void>(
-                context: context,
-                isScrollControlled: true,
-                backgroundColor: Colors.transparent,
-                builder: (ctx) {
-                  return Padding(
-                    padding: EdgeInsets.only(
-                      left: 16,
-                      right: 16,
-                      top: 16,
-                      bottom: MediaQuery.of(ctx).viewInsets.bottom + 16,
-                    ),
-                    child: _StartupPickerSheet(
-                      startups: list,
-                      onSelected: (startupId) {
-                        Navigator.of(ctx).pop();
-                        context.push('/startups/$startupId/rounds/create');
-                      },
-                    ),
+                  showStartupPickerSheet(
+                    context: context,
+                    startups: list,
+                    onSelected: (startupId) =>
+                        context.push('/startups/$startupId/rounds/create'),
                   );
                 },
-              );
-            },
+              ),
+            ],
           );
         },
       ),
@@ -159,156 +174,13 @@ class FounderDashboardRedesign extends ConsumerWidget {
                         ref.invalidate(founderStartupsProvider(user.uid)),
                   ),
                   data: (startups) =>
-                      _ProfitDistributionPanel(startups: startups),
+                      ProfitDistributionPanel(startups: startups),
                 ),
               ),
             ),
             const SliverToBoxAdapter(child: SizedBox(height: 26)),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _StartupPickerSheet extends StatelessWidget {
-  final List<StartupModel> startups;
-  final ValueChanged<String> onSelected;
-
-  const _StartupPickerSheet({
-    required this.startups,
-    required this.onSelected,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(20),
-      elevation: 12,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
-            child: Row(
-              children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: const BoxDecoration(
-                    gradient: AppTheme.primaryGradient,
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(Icons.rocket_launch_rounded,
-                      color: Colors.white),
-                ),
-                const SizedBox(width: 12),
-                const Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Create a Funding Round',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                          color: AppTheme.textPrimary,
-                        ),
-                      ),
-                      SizedBox(height: 2),
-                      Text(
-                        'Pick a startup to continue',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: AppTheme.textMuted,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.close_rounded, size: 22),
-                  onPressed: () => Navigator.of(context).pop(),
-                ),
-              ],
-            ),
-          ),
-          const Divider(height: 1),
-          Flexible(
-            child: ListView.separated(
-              padding: const EdgeInsets.all(8),
-              itemCount: startups.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 8),
-              itemBuilder: (context, index) {
-                final s = startups[index];
-                return InkWell(
-                  borderRadius: BorderRadius.circular(16),
-                  onTap: () => onSelected(s.id),
-                  child: Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: AppTheme.surface,
-                      borderRadius: BorderRadius.circular(16),
-                      border:
-                          Border.all(color: AppTheme.border.withOpacity(0.7)),
-                      boxShadow: AppTheme.softShadow,
-                    ),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 44,
-                          height: 44,
-                          decoration: BoxDecoration(
-                            color: AppTheme.primaryLight,
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          child: s.logoUrl != null
-                              ? ClipRRect(
-                                  borderRadius: BorderRadius.circular(14),
-                                  child: Image.network(s.logoUrl!,
-                                      fit: BoxFit.cover))
-                              : const Icon(Icons.rocket_launch_rounded,
-                                  color: AppTheme.primary),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                s.name,
-                                style: const TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w800,
-                                  color: AppTheme.textPrimary,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                s.industry,
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppTheme.textMuted,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const Icon(Icons.chevron_right_rounded,
-                            color: AppTheme.textMuted),
-                      ],
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -743,10 +615,10 @@ class _StartupActivityList extends StatelessWidget {
   }
 }
 
-class _ProfitDistributionPanel extends ConsumerWidget {
+class ProfitDistributionPanel extends ConsumerWidget {
   final List<StartupModel> startups;
 
-  const _ProfitDistributionPanel({required this.startups});
+  const ProfitDistributionPanel({super.key, required this.startups});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1084,197 +956,57 @@ class _DistributionControls extends StatefulWidget {
 }
 
 class _DistributionControlsState extends State<_DistributionControls> {
-  bool _markedPaid = false;
-  bool _isRecording = false;
-  String _method = 'bank_transfer';
-  final _referenceController = TextEditingController();
-
-  @override
-  void dispose() {
-    _referenceController.dispose();
-    super.dispose();
-  }
-
   @override
   Widget build(BuildContext context) {
     final currentValuationUsd =
         double.tryParse(widget.currentValuationController.text.trim()) ?? 0.0;
     final ownershipPercent =
         widget.investor.ownershipPercent(widget.totalRaisedUsd);
-    final profitOwed =
-        widget.investor.profitOwed(currentValuationUsd, widget.totalRaisedUsd);
-    final canRecord = _markedPaid &&
-        _referenceController.text.trim().isNotEmpty &&
-        currentValuationUsd > 0 &&
-        profitOwed > 0 &&
-        !_isRecording;
 
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE5E7EB)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  widget.investor.investorName,
-                  style: const TextStyle(
-                      fontWeight: FontWeight.w700, fontSize: 14),
-                  overflow: TextOverflow.ellipsis,
+    // Distribution is now managed by the admin team; UI is read‑only.
+    return Card(
+      color: Colors.white,
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    widget.investor.investorName,
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w700, fontSize: 14),
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
-              ),
-              Switch.adaptive(
-                value: _markedPaid,
-                onChanged: (value) => setState(() => _markedPaid = value),
-              ),
-              const SizedBox(width: 6),
-              const Text('Mark as Paid',
-                  style: TextStyle(fontSize: 12, color: Color(0xFF6B7280))),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text('Ownership: ${ownershipPercent.toStringAsFixed(2)}%',
-              style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280))),
-          Text('Profit owed: \$${profitOwed.toStringAsFixed(2)}',
-              style: const TextStyle(
-                  fontSize: 12,
-                  color: Color(0xFF111827),
-                  fontWeight: FontWeight.w600)),
-          const SizedBox(height: 10),
-          DropdownButtonFormField<String>(
-            value: _method,
-            items: const [
-              DropdownMenuItem(
-                  value: 'bank_transfer', child: Text('Bank Transfer')),
-              DropdownMenuItem(value: 'easypaisa', child: Text('EasyPaisa')),
-              DropdownMenuItem(value: 'jazzcash', child: Text('JazzCash')),
-            ],
-            onChanged: (value) => setState(() => _method = value ?? _method),
-            decoration: const InputDecoration(labelText: 'Payout Method'),
-          ),
-          const SizedBox(height: 10),
-          TextField(
-            controller: _referenceController,
-            onChanged: (_) => setState(() {}),
-            decoration: const InputDecoration(
-              labelText: 'Transaction Reference',
-              hintText: 'Bank receipt / EasyPaisa ID',
+                const Icon(Icons.admin_panel_settings_rounded,
+                    color: AppTheme.primary, size: 18),
+              ],
             ),
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: AppButton(
-                  label: _isRecording
-                      ? 'Recording distribution on Ethereum...'
-                      : 'Record on Blockchain',
-                  isLoading: _isRecording,
-                  onPressed: canRecord ? _recordDistribution : null,
-                ),
-              ),
-              const SizedBox(width: 12),
-              TextButton(
-                onPressed: widget.currentValuationController.text.trim().isEmpty
-                    ? null
-                    : () async {
-                        final url = Uri.parse('https://sepolia.etherscan.io');
-                        await launchUrl(url,
-                            mode: LaunchMode.externalApplication);
-                      },
-                child: const Text('View proof'),
-              ),
-            ],
-          ),
-        ],
+            const SizedBox(height: 6),
+            Text(
+              'Ownership: ${ownershipPercent.toStringAsFixed(2)}%',
+              style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280)),
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              'Profit pool: \$0.00 (managed by admin)',
+              style: TextStyle(
+                  fontSize: 12, color: Color(0xFF6B7280), fontStyle: FontStyle.italic),
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              'Distribution is handled by the admin team via the Profit Distribution hub.',
+              style: TextStyle(
+                  color: Color(0xFF6B7280), fontSize: 11, fontStyle: FontStyle.italic),
+            ),
+          ],
+        ),
       ),
     );
-  }
-
-  Future<void> _recordDistribution() async {
-    final currentValuationUsd =
-        double.tryParse(widget.currentValuationController.text.trim()) ?? 0.0;
-    final ownershipBasisPoints =
-        (widget.investor.ownershipPercent(widget.totalRaisedUsd) * 100).round();
-    final profitAmountUsd =
-        widget.investor.profitOwed(currentValuationUsd, widget.totalRaisedUsd);
-    final profitAmountCents = (profitAmountUsd * 100).round();
-    final investmentAmountCents = (widget.investor.investedUsd * 100).round();
-    final totalRoundValueCents = (currentValuationUsd * 100).round();
-    final distributionId =
-        'dist_${widget.round.id}_${widget.investor.investorId}_${DateTime.now().millisecondsSinceEpoch}';
-
-    setState(() => _isRecording = true);
-    try {
-      final receipt = await BlockchainService.recordProfitDistribution(
-        distributionId: distributionId,
-        roundId: widget.round.id,
-        startupId: widget.round.startupId,
-        investorId: widget.investor.investorId,
-        investmentAmountCents: investmentAmountCents,
-        totalRoundValueCents: totalRoundValueCents,
-        ownershipBasisPoints: ownershipBasisPoints,
-        profitAmountCents: profitAmountCents,
-        payoutMethod: _method,
-        payoutReference: _referenceController.text.trim(),
-      );
-
-      final docs = await FirebaseFirestore.instance
-          .collection('investments')
-          .where('roundId', isEqualTo: widget.round.id)
-          .where('investorId', isEqualTo: widget.investor.investorId)
-          .get();
-
-      final batch = FirebaseFirestore.instance.batch();
-      for (final doc in docs.docs) {
-        batch.update(doc.reference, {
-          'ownershipPercent':
-              widget.investor.ownershipPercent(widget.totalRaisedUsd),
-          'ownershipBasisPoints': ownershipBasisPoints,
-          'distributionStatus': 'recorded_on_chain',
-          'distributionTxHash': receipt.txHash,
-          'distributionRecordedAt': FieldValue.serverTimestamp(),
-          'profitAmountUsd': profitAmountUsd,
-          'distributionPayoutMethod': _method,
-          'distributionPayoutReference': _referenceController.text.trim(),
-          'companyValuationAtDistribution': currentValuationUsd,
-        });
-      }
-      batch.update(
-          FirebaseFirestore.instance
-              .collection('fundingRounds')
-              .doc(widget.round.id),
-          {
-            'totalDistributedUsd': FieldValue.increment(profitAmountUsd),
-            'lastDistributionAt': FieldValue.serverTimestamp(),
-            'distributionCount': FieldValue.increment(1),
-          });
-      await batch.commit();
-
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Recorded on blockchain: ${receipt.shortHash}')),
-      );
-      if (receipt.explorerUrl.isNotEmpty) {
-        await launchUrl(Uri.parse(receipt.explorerUrl),
-            mode: LaunchMode.externalApplication);
-      }
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to record distribution: $e')),
-      );
-    } finally {
-      if (mounted) {
-        setState(() => _isRecording = false);
-      }
-    }
   }
 }
 

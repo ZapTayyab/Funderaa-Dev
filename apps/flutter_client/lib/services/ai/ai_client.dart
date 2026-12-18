@@ -5,10 +5,12 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:crypto/crypto.dart';
 
 class AiClient {
-  static const String _baseUrl = 'https://api.groq.com/openai/v1/chat/completions';
+  static const String _baseUrl =
+      'https://api.groq.com/openai/v1/chat/completions';
   // Use environment variables for production
-  static const String _apiKey = String.fromEnvironment('GROQ_API_KEY', defaultValue: 'REDACTED_GROQ_KEY');
-  
+  static const String _apiKey = String.fromEnvironment('GROQ_API_KEY',
+      defaultValue: 'REDACTED_GROQ_KEY');
+
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
   Future<Map<String, dynamic>> generateStructuredData({
@@ -20,7 +22,8 @@ class AiClient {
 
     // 1. Check Cache
     try {
-      final cacheDoc = await _firestore.collection('ai_responses').doc(inputHash).get();
+      final cacheDoc =
+          await _firestore.collection('ai_responses').doc(inputHash).get();
       if (cacheDoc.exists) {
         final data = cacheDoc.data()!;
         _logMetric(endpointName, 0, 0, false); // Log cache hit
@@ -34,7 +37,7 @@ class AiClient {
     int retries = 3;
     int attempt = 0;
     int baseDelayMs = 1000;
-    
+
     final startTime = DateTime.now();
 
     while (attempt < retries) {
@@ -50,22 +53,20 @@ class AiClient {
             'messages': [
               {
                 'role': 'system',
-                'content': 'You are a highly capable AI assistant that only outputs valid JSON. Do not include markdown code blocks in your response, just the raw JSON.'
+                'content':
+                    'You are a highly capable AI assistant that only outputs valid JSON. Do not include markdown code blocks in your response, just the raw JSON.'
               },
-              {
-                'role': 'user',
-                'content': prompt
-              }
+              {'role': 'user', 'content': prompt}
             ],
             'temperature': 0.3,
-            'response_format': { "type": "json_object" }
+            'response_format': {"type": "json_object"}
           }),
         );
 
         if (response.statusCode == 200) {
           final data = jsonDecode(response.body);
           final content = data['choices'][0]['message']['content'];
-          
+
           final Map<String, dynamic> jsonResponse = jsonDecode(content);
 
           // Calculate latency and tokens
@@ -81,31 +82,36 @@ class AiClient {
           });
 
           // 4. Log Metrics
-          _logMetric(endpointName, latency, promptTokens + completionTokens, false);
+          _logMetric(
+              endpointName, latency, promptTokens + completionTokens, false);
 
           return jsonResponse;
         } else if (response.statusCode == 429) {
           // Rate limit exceeded
           attempt++;
           if (attempt >= retries) throw Exception('Rate limit exceeded');
-          await Future.delayed(Duration(milliseconds: baseDelayMs * pow(2, attempt).toInt()));
+          await Future.delayed(
+              Duration(milliseconds: baseDelayMs * pow(2, attempt).toInt()));
         } else {
           throw Exception('Groq API Error: ${response.statusCode}');
         }
       } catch (e) {
         attempt++;
         if (attempt >= retries) {
-          _logMetric(endpointName, DateTime.now().difference(startTime).inMilliseconds, 0, true);
+          _logMetric(endpointName,
+              DateTime.now().difference(startTime).inMilliseconds, 0, true);
           throw Exception('AI Request failed after $retries attempts: $e');
         }
-        await Future.delayed(Duration(milliseconds: baseDelayMs * pow(2, attempt).toInt()));
+        await Future.delayed(
+            Duration(milliseconds: baseDelayMs * pow(2, attempt).toInt()));
       }
     }
-    
+
     throw Exception('Unexpected error in AI Client');
   }
 
-  void _logMetric(String endpoint, int latencyMs, int tokensUsed, bool isError) {
+  void _logMetric(
+      String endpoint, int latencyMs, int tokensUsed, bool isError) {
     try {
       _firestore.collection('aiMetrics').add({
         'endpoint': endpoint,

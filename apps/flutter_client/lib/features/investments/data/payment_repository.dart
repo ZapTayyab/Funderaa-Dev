@@ -5,6 +5,7 @@ import '../../../services/blockchain_service.dart';
 import '../../../shared/models/payment_submission_model.dart';
 import '../../../core/errors/app_exception.dart';
 import '../../../core/errors/error_handler.dart';
+import '../domain/ownership_calculator.dart';
 
 class PaymentRepository {
   final FirebaseFunctions _functions = FirebaseFunctions.instance;
@@ -107,6 +108,21 @@ class PaymentRepository {
         throw const AppException(message: 'Round not found');
       }
       final roundData = roundSnap.data()!;
+      final roundStatus = roundData['status'] as String?;
+      final roundDeadline = (roundData['deadline'] as Timestamp?)?.toDate();
+      final roundRaised = (roundData['raisedAmount'] as num?)?.toDouble() ?? 0;
+      final roundTarget = (roundData['targetAmount'] as num?)?.toDouble() ?? 0;
+
+      if (roundStatus != 'open' ||
+          roundDeadline == null ||
+          !roundDeadline.isAfter(DateTime.now()) ||
+          (roundTarget > 0 && roundRaised >= roundTarget)) {
+        throw const AppException(
+          message:
+              'This funding round is closed and is no longer accepting investments.',
+          code: 'failed-precondition',
+        );
+      }
 
       // Fetch user details
       final userSnap = await _db.collection('users').doc(user.uid).get();
@@ -142,6 +158,8 @@ class PaymentRepository {
       });
 
       return investmentRef.id;
+    } on AppException {
+      rethrow;
     } catch (e) {
       ErrorHandler.log('initializeManualInvestment fallback failed', error: e);
       throw AppException(message: 'Initialization failed: ${e.toString()}');
@@ -305,28 +323,257 @@ class PaymentRepository {
     try {
       final user = FirebaseAuth.instance.currentUser;
       if (user == null) throw const AppException(message: 'Not authenticated');
-      await user.getIdToken(true);
-      final callable = _functions.httpsCallable(
-        'reviewPaymentSubmission',
-        options: HttpsCallableOptions(timeout: const Duration(seconds: 30)),
-      );
-      await callable.call({
-        'submissionId': submissionId,
-        'action': action,
-        'adminNote': adminNote,
-      });
-
-      if (action == 'approve') {
-        final submissionSnap =
-            await _db.collection('paymentSubmissions').doc(submissionId).get();
-        if (submissionSnap.exists) {
-          await _registerStakeForSubmission(submissionSnap.data()!);
+      final submissionRef =
+          _db.collection('paymentSubmissions').doc(submissionId);
+      final approvedRoundId =
+          await _db.runTransaction<String?>((transaction) async {
+        final submissionSnap = await transaction.get(submissionRef);
+        if (!submissionSnap.exists) {
+          throw const AppException(message: 'Submission not found');
         }
+
+        final submission = submissionSnap.data()!;
+        final currentStatus = submission['status']?.toString() ?? 'pending';
+        final approved = action == 'approve';
+        final desiredStatus = approved ? 'approved' : 'rejected';
+        if (currentStatus == desiredStatus) return null;
+        if (currentStatus != 'pending') {
+          throw AppException(
+            message: 'Submission already reviewed. Status: $currentStatus',
+          );
+        }
+
+        final adminNoteValue = adminNote?.trim();
+        if (!approved) {
+          transaction.update(submissionRef, {
+            'status': desiredStatus,
+            'adminId': user.uid,
+            'adminNote': adminNoteValue == null || adminNoteValue.isEmpty
+                ? 'Payment rejected.'
+                : adminNoteValue,
+            'rejectionReason': adminNoteValue,
+            'reviewedAt': FieldValue.serverTimestamp(),
+            'updatedAt': FieldValue.serverTimestamp(),
+          });
+          return null;
+        }
+
+        final investmentId = submission['investmentId']?.toString();
+        final roundId = submission['roundId']?.toString();
+        if (investmentId == null || roundId == null) {
+          throw const AppException(
+              message: 'Payment is missing investment data');
+        }
+
+        final investmentRef = _db.collection('investments').doc(investmentId);
+        final roundRef = _db.collection('fundingRounds').doc(roundId);
+        final investmentSnap = await transaction.get(investmentRef);
+        final roundSnap = await transaction.get(roundRef);
+        if (!roundSnap.exists) {
+          throw const AppException(message: 'Funding round not found');
+        }
+
+        final roundData = roundSnap.data()!;
+        final roundStatus = roundData['status'] as String?;
+        final roundRaised =
+            (roundData['raisedAmount'] as num?)?.toDouble() ?? 0;
+        final roundTarget =
+            (roundData['targetAmount'] as num?)?.toDouble() ?? 0;
+        final investmentAlreadyApproved = investmentSnap.exists &&
+            investmentSnap.data()?['status'] == 'approved';
+
+        if (!investmentAlreadyApproved &&
+            (roundStatus != 'open' ||
+                (roundTarget > 0 && roundRaised >= roundTarget))) {
+          throw const AppException(
+            message:
+                'This funding round is already fully funded or closed. Reject this submission instead.',
+            code: 'failed-precondition',
+          );
+        }
+
+        transaction.update(submissionRef, {
+          'status': desiredStatus,
+          'adminId': user.uid,
+          'adminNote': adminNoteValue == null || adminNoteValue.isEmpty
+              ? 'Payment verified.'
+              : adminNoteValue,
+          'reviewedAt': FieldValue.serverTimestamp(),
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+
+        final amount = (submission['amountUsd'] as num?)?.toDouble() ?? 0;
+        final newRaisedAmount =
+            roundRaised + (investmentAlreadyApproved ? 0 : amount);
+        final shouldCloseRound =
+            roundTarget > 0 && newRaisedAmount >= roundTarget;
+        final investmentData = <String, dynamic>{
+          'id': investmentId,
+          'investorId': submission['investorId'],
+          'investorName': submission['investorName'],
+          'startupId': submission['startupId'],
+          'startupName': submission['startupName'],
+          'roundId': roundId,
+          'amount': amount,
+          'currency': 'usd',
+          'status': 'approved',
+          'paymentStatus': 'approved',
+          'escrowStatus': 'held',
+          'updatedAt': FieldValue.serverTimestamp(),
+        };
+        if (newRaisedAmount > 0) {
+          investmentData['ownershipPercent'] = OwnershipCalculator.percent(
+            investmentAmount: amount,
+            raisedAmount: newRaisedAmount,
+          );
+          investmentData['ownershipBasisPoints'] =
+              OwnershipCalculator.basisPoints(
+            investmentAmount: amount,
+            raisedAmount: newRaisedAmount,
+          );
+        }
+        if (!investmentSnap.exists) {
+          investmentData['createdAt'] = FieldValue.serverTimestamp();
+        }
+        transaction.set(investmentRef, investmentData, SetOptions(merge: true));
+
+        final roundUpdate = <String, dynamic>{
+          'updatedAt': FieldValue.serverTimestamp(),
+          if (shouldCloseRound) 'status': 'closed',
+        };
+        if (!investmentAlreadyApproved) {
+          roundUpdate['raisedAmount'] = FieldValue.increment(amount);
+          roundUpdate['investorCount'] = FieldValue.increment(1);
+        }
+        transaction.update(roundRef, roundUpdate);
+
+        final notificationRef = _db.collection('notifications').doc();
+        transaction.set(notificationRef, {
+          'userId': submission['investorId'],
+          'type': 'payment_approved',
+          'title': 'Payment approved',
+          'body':
+              'Your payment for ${submission['startupName'] ?? 'this startup'} has been approved. Your investment is now reflected in your portfolio.',
+          'data': {
+            'investmentId': investmentId,
+            'submissionId': submissionId,
+            'roundId': roundId,
+          },
+          'read': false,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+        return roundId;
+      });
+      if (approvedRoundId != null) {
+        await _syncRoundOwnership(approvedRoundId);
       }
     } catch (e, stack) {
-      ErrorHandler.log('reviewPaymentSubmission fallback failed',
+      ErrorHandler.log('reviewPaymentSubmission failed',
           error: e, stackTrace: stack);
+      if (e is AppException) rethrow;
       throw AppException(message: 'Review failed: ${e.toString()}');
+    }
+  }
+
+  Future<void> saveBlockchainTxHash({
+    required String submissionId,
+    required String txHash,
+  }) async {
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user == null) throw const AppException(message: 'Not authenticated');
+      final submissionRef =
+          _db.collection('paymentSubmissions').doc(submissionId);
+      await _db.runTransaction((transaction) async {
+        final submissionSnap = await transaction.get(submissionRef);
+        if (!submissionSnap.exists) {
+          throw const AppException(message: 'Submission not found');
+        }
+        final investmentId = submissionSnap.data()?['investmentId']?.toString();
+        transaction.update(submissionRef, {
+          'blockchainTxHash': txHash,
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+        if (investmentId != null && investmentId.isNotEmpty) {
+          transaction.set(
+            _db.collection('investments').doc(investmentId),
+            {
+              'blockchainTxHash': txHash,
+              'updatedAt': FieldValue.serverTimestamp(),
+            },
+            SetOptions(merge: true),
+          );
+        }
+      });
+    } catch (e, stack) {
+      ErrorHandler.log('saveBlockchainTxHash failed',
+          error: e, stackTrace: stack);
+      if (e is AppException) rethrow;
+      throw AppException(message: 'Failed to save blockchain transaction: $e');
+    }
+  }
+
+  Future<void> _syncRoundOwnership(String roundId) async {
+    try {
+      final roundSnap =
+          await _db.collection('fundingRounds').doc(roundId).get();
+      if (!roundSnap.exists) return;
+
+      final raisedAmount =
+          (roundSnap.data()?['raisedAmount'] as num?)?.toDouble() ?? 0;
+      if (raisedAmount <= 0) return;
+
+      final investmentsSnap = await _db
+          .collection('investments')
+          .where('roundId', isEqualTo: roundId)
+          .get();
+
+      var batch = _db.batch();
+      var pending = 0;
+      for (final doc in investmentsSnap.docs) {
+        final data = doc.data();
+        final paymentStatus =
+            data['paymentStatus']?.toString().toLowerCase() ?? '';
+        if (paymentStatus != 'approved') continue;
+
+        final amount = (data['amount'] as num?)?.toDouble() ?? 0;
+        if (amount <= 0) continue;
+
+        final percent = OwnershipCalculator.percent(
+          investmentAmount: amount,
+          raisedAmount: raisedAmount,
+        );
+        final basisPoints = OwnershipCalculator.basisPoints(
+          investmentAmount: amount,
+          raisedAmount: raisedAmount,
+        );
+        final currentPercent = (data['ownershipPercent'] as num?)?.toDouble();
+        final currentBasisPoints =
+            (data['ownershipBasisPoints'] as num?)?.toInt();
+
+        if (currentPercent != null &&
+            (currentPercent - percent).abs() < 0.000001 &&
+            currentBasisPoints == basisPoints) {
+          continue;
+        }
+
+        batch.update(doc.reference, {
+          'ownershipPercent': percent,
+          'ownershipBasisPoints': basisPoints,
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+        pending++;
+        if (pending >= 400) {
+          await batch.commit();
+          batch = _db.batch();
+          pending = 0;
+        }
+      }
+
+      if (pending > 0) await batch.commit();
+    } catch (e, stack) {
+      ErrorHandler.log('syncRoundOwnership failed',
+          error: e, stackTrace: stack);
     }
   }
 
@@ -354,11 +601,16 @@ class PaymentRepository {
         totalRoundAmountCents: totalRoundAmountCents,
       );
 
+      final totalRoundAmount = totalRoundAmountCents / 100;
       await _db.collection('investments').doc(investmentId).update({
-        'ownershipPercent':
-            (investmentAmountCents / totalRoundAmountCents) * 100,
-        'ownershipBasisPoints':
-            (investmentAmountCents * 10000) ~/ totalRoundAmountCents,
+        'ownershipPercent': OwnershipCalculator.percent(
+          investmentAmount: amountUsd,
+          raisedAmount: totalRoundAmount,
+        ),
+        'ownershipBasisPoints': OwnershipCalculator.basisPoints(
+          investmentAmount: amountUsd,
+          raisedAmount: totalRoundAmount,
+        ),
         'distributionStatus': 'pending',
         'distributionTxHash': null,
         'distributionRecordedAt': null,
@@ -367,53 +619,7 @@ class PaymentRepository {
         'distributionPayoutReference': null,
         'companyValuationAtDistribution': null,
       });
-    } catch (e, stack) {
-      ErrorHandler.log('registerStake failed', error: e, stackTrace: stack);
-    }
-  }
-
-  Future<void> _registerStakeForSubmission(
-      Map<String, dynamic> submission) async {
-    try {
-      final roundId = submission['roundId'] as String?;
-      final investorId = submission['investorId'] as String?;
-      final amountUsd = (submission['amountUsd'] as num?)?.toDouble() ?? 0.0;
-
-      if (roundId == null || investorId == null || amountUsd <= 0) return;
-
-      final totalRoundAmountCents = await _getRoundAmountCents(roundId);
-      if (totalRoundAmountCents <= 0) return;
-
-      final investmentAmountCents = (amountUsd * 100).round();
-      await BlockchainService.recordOwnershipStake(
-        roundId: roundId,
-        investorId: investorId,
-        investmentAmountCents: investmentAmountCents,
-        totalRoundAmountCents: totalRoundAmountCents,
-      );
-
-      final investmentQuery = await _db
-          .collection('investments')
-          .where('roundId', isEqualTo: roundId)
-          .where('investorId', isEqualTo: investorId)
-          .limit(1)
-          .get();
-
-      if (investmentQuery.docs.isNotEmpty) {
-        await investmentQuery.docs.first.reference.update({
-          'ownershipPercent':
-              (investmentAmountCents / totalRoundAmountCents) * 100,
-          'ownershipBasisPoints':
-              (investmentAmountCents * 10000) ~/ totalRoundAmountCents,
-          'distributionStatus': 'pending',
-          'distributionTxHash': null,
-          'distributionRecordedAt': null,
-          'profitAmountUsd': null,
-          'distributionPayoutMethod': null,
-          'distributionPayoutReference': null,
-          'companyValuationAtDistribution': null,
-        });
-      }
+      await _syncRoundOwnership(roundId);
     } catch (e, stack) {
       ErrorHandler.log('registerStake failed', error: e, stackTrace: stack);
     }

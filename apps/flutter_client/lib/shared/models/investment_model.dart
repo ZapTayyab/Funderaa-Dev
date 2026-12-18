@@ -22,13 +22,16 @@ class InvestmentModel {
   final double? ownershipPercent;
   final int? ownershipBasisPoints;
   final String?
-      distributionStatus; // 'pending' | 'distributed' | 'recorded_on_chain'
+      distributionStatus; // 'pending' | 'profit_available' | 'claim_requested' | 'distributed' | 'recorded_on_chain'
   final String? distributionTxHash;
   final DateTime? distributionRecordedAt;
   final double? profitAmountUsd;
   final String? distributionPayoutMethod;
   final String? distributionPayoutReference;
   final double? companyValuationAtDistribution;
+  final double? distributionPoolUsd;
+  final String? distributionBatchId;
+  final Map<String, dynamic>? investorPayoutDetails;
 
   const InvestmentModel({
     required this.id,
@@ -55,6 +58,9 @@ class InvestmentModel {
     this.distributionPayoutMethod,
     this.distributionPayoutReference,
     this.companyValuationAtDistribution,
+    this.distributionPoolUsd,
+    this.distributionBatchId,
+    this.investorPayoutDetails,
   });
 
   factory InvestmentModel.fromFirestore(DocumentSnapshot doc) {
@@ -87,6 +93,8 @@ class InvestmentModel {
           data['distributionPayoutReference'] as String?,
       companyValuationAtDistribution:
           (data['companyValuationAtDistribution'] as num?)?.toDouble(),
+      investorPayoutDetails:
+          data['investorPayoutDetails'] as Map<String, dynamic>?,
     );
   }
 
@@ -125,5 +133,7 @@ class InvestmentModel {
           'distributionPayoutReference': distributionPayoutReference,
         if (companyValuationAtDistribution != null)
           'companyValuationAtDistribution': companyValuationAtDistribution,
+        if (investorPayoutDetails != null)
+          'investorPayoutDetails': investorPayoutDetails,
       };
 }

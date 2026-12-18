@@ -1,7 +1,9 @@
 class RouteNames {
   RouteNames._();
 
-  static const String splash = '/';
+  static const String onboarding = '/onboarding';
+  static const String splash = onboarding;
+  static const String landing = '/';
   static const String login = '/login';
   static const String register = '/register';
   static const String forgotPassword = '/forgot-password';
@@ -31,4 +33,6 @@ class RouteNames {
   static const String adminPaymentDetail = '/admin/payments/:submissionId';
   static const String adminPaymentSettings = '/admin/payment-settings';
   static const String adminVerifications = '/admin/verifications';
+  static const String adminProfitDistribution = '/admin/distributions';
+  static const String adminClaimReview = '/admin/claims';
 }

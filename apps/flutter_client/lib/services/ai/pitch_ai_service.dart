@@ -31,7 +31,7 @@ Format exactly as JSON:
 
     return await _aiClient.generateStructuredData(
       prompt: prompt,
-      model: 'llama-3.1-8b-instant',
+      model: 'openai/gpt-oss-20b',
       endpointName: 'pitch_generator',
     );
   }

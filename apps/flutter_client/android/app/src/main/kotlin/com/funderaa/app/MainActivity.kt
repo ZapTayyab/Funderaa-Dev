@@ -1,4 +1,4 @@
-package com.company.venturelink
+package com.funderaa.app
 
 import io.flutter.embedding.android.FlutterActivity
 

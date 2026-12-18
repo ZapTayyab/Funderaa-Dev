@@ -107,6 +107,8 @@ class _NotificationTile extends StatelessWidget {
           }
         } else if (notification.type == 'new_submission') {
           context.push(RouteNames.adminPaymentReview);
+        } else if (notification.type == 'profit_available') {
+          context.push(RouteNames.myInvestments);
         }
       },
       leading: Container(
@@ -133,12 +135,14 @@ class _NotificationTile extends StatelessWidget {
     if (type.contains('approved')) return Icons.check_circle_outline;
     if (type.contains('rejected')) return Icons.error_outline;
     if (type.contains('payment')) return Icons.payment;
+    if (type == 'profit_available') return Icons.trending_up;
     return Icons.info_outline;
   }
 
   Color _getColor(String type) {
     if (type.contains('approved')) return Colors.green;
     if (type.contains('rejected')) return Colors.red;
+    if (type == 'profit_available') return Colors.orange;
     return Colors.blue;
   }
 

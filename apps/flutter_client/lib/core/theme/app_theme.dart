@@ -177,7 +177,7 @@ class AppTheme {
           bottom: BorderSide(color: border, width: 1),
         ),
       ),
-      cardTheme: CardTheme(
+      cardTheme: CardThemeData(
         color: surface,
         elevation: 0,
         shape: RoundedRectangleBorder(

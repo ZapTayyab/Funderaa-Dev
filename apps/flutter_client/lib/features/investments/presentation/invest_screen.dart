@@ -31,7 +31,6 @@ class _C {
   static const Color textSecondary = Color(0xFF94A3B8);
   static const Color textMuted = Color(0xFF475569);
   static const Color success = Color(0xFF00C896);
-  static const Color successBg = Color(0xFF0A2E22);
   static const Color warning = Color(0xFFFFB300);
   static const Color warningBg = Color(0xFF2E1F00);
   static const Color warningText = Color(0xFFFFD54F);
@@ -159,6 +158,13 @@ class _InvestScreenState extends ConsumerState<InvestScreen> {
   }
 
   Future<void> _invest(FundingRoundModel round) async {
+    if (!round.isOpen) {
+      context.showSnackBar(
+        'This funding round is closed and is no longer accepting investments.',
+        isError: true,
+      );
+      return;
+    }
     if (!_formKey.currentState!.validate()) return;
     if (!_riskAcknowledged) {
       context.showSnackBar(
@@ -293,7 +299,8 @@ class _InvestScreenState extends ConsumerState<InvestScreen> {
               decoration: BoxDecoration(
                   color: const Color(0xFF0A1628),
                   borderRadius: BorderRadius.circular(_R.sm),
-                  border: Border.all(color: AppTheme.primary.withOpacity(0.3))),
+                  border: Border.all(
+                      color: AppTheme.primary.withValues(alpha: 0.3))),
               child: const Row(children: [
                 Icon(Icons.info_outline, color: AppTheme.primary, size: 14),
                 SizedBox(width: _Sp.s2),
@@ -357,6 +364,12 @@ class _InvestScreenState extends ConsumerState<InvestScreen> {
           }
           if (_receipt != null) {
             return _SuccessView(receipt: _receipt!, round: round);
+          }
+          if (!round.isOpen) {
+            return const ErrorView(
+              message:
+                  'This funding round is closed and is no longer accepting investments.',
+            );
           }
           return _InvestFormView(
             round: round,
@@ -437,7 +450,7 @@ class _InvestFormView extends StatelessWidget {
                     borderRadius: BorderRadius.circular(_R.lg),
                     boxShadow: [
                       BoxShadow(
-                          color: AppTheme.primary.withOpacity(0.35),
+                          color: AppTheme.primary.withValues(alpha: 0.35),
                           blurRadius: 24,
                           offset: const Offset(0, 8))
                     ]),
@@ -471,7 +484,8 @@ class _InvestFormView extends StatelessWidget {
                         borderRadius: BorderRadius.circular(_R.pill),
                         child: LinearProgressIndicator(
                             value: round.progressPercent / 100,
-                            backgroundColor: Colors.white.withOpacity(0.2),
+                            backgroundColor:
+                                Colors.white.withValues(alpha: 0.2),
                             valueColor: const AlwaysStoppedAnimation<Color>(
                                 Colors.white),
                             minHeight: 8)),
@@ -622,7 +636,8 @@ class _InvestFormView extends StatelessWidget {
                                     ? '≈ \$${AppFormatters.number(usd)} USD'
                                     : '≈ PKR ${AppFormatters.number(pkr)}',
                                 style: TextStyle(
-                                    color: AppTheme.primary.withOpacity(0.8),
+                                    color:
+                                        AppTheme.primary.withValues(alpha: 0.8),
                                     fontSize: 14,
                                     fontWeight: FontWeight.w600,
                                     letterSpacing: 0.5));
@@ -679,7 +694,8 @@ class _InvestFormView extends StatelessWidget {
                   decoration: BoxDecoration(
                       color: _C.warningBg,
                       borderRadius: BorderRadius.circular(_R.md),
-                      border: Border.all(color: _C.warning.withOpacity(0.3))),
+                      border:
+                          Border.all(color: _C.warning.withValues(alpha: 0.3))),
                   child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -855,7 +871,7 @@ class _Pill extends StatelessWidget {
   Widget build(BuildContext context) => Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-          color: Colors.white.withOpacity(0.15),
+          color: Colors.white.withValues(alpha: 0.15),
           borderRadius: BorderRadius.circular(_R.pill)),
       child: Text(label,
           style: const TextStyle(
