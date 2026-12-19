@@ -6,12 +6,14 @@ import {
   CheckCircle2,
   ExternalLink,
   Globe,
+  Loader2,
   MapPin,
   Search,
   ShieldCheck,
   Users,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { paymentRailService } from '../services/paymentRailService';
 import {
   calculateOwnershipBasisPoints,
   calculateOwnershipPercent,
@@ -33,10 +35,12 @@ export const StartupsPage: React.FC = () => {
   // Invest Modal State
   const [selectedRound, setSelectedRound] = useState<FundingRoundModel | null>(null);
   const [amountInput, setAmountInput] = useState('5000');
-  const [paymentMethod, setPaymentMethod] = useState<'manual_bank' | 'easypaisa' | 'stripe_card'>(
-    'manual_bank',
+  const [paymentMethod, setPaymentMethod] = useState<'safepay' | 'manual_bank' | 'easypaisa'>(
+    'safepay',
   );
   const [paymentRef, setPaymentRef] = useState('HBL-TXN-2026-901');
+  const [checkoutLoading, setCheckoutLoading] = useState(false);
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [investSuccessMsg, setInvestSuccessMsg] = useState<string | null>(null);
 
   const approvedStartups = startups.filter((s) => s.status === 'approved');
@@ -79,20 +83,51 @@ export const StartupsPage: React.FC = () => {
       ? calculateOwnershipBasisPoints(amountNum, Math.max(projectedTotal, 1))
       : 0;
 
-    const handleInvestSubmit = (e: React.FormEvent) => {
+    const handleInvestSubmit = async (e: React.FormEvent) => {
       e.preventDefault();
-      if (!selectedRound || amountNum < selectedRound.minInvestment) return;
+      if (!selectedRound || !currentUser || amountNum < selectedRound.minInvestment) return;
+
+      setCheckoutError(null);
+      setCheckoutLoading(true);
+      const result = await paymentRailService.initiateCheckout({
+        roundId: selectedRound.id,
+        startupId: startup.id,
+        userId: currentUser.uid,
+        amountPkr: amountNum,
+        investorEmail: currentUser.email,
+        paymentMethod,
+        manualReference: paymentRef,
+      });
+      setCheckoutLoading(false);
+
+      if (!result.ok) {
+        setCheckoutError(result.error);
+        return;
+      }
+
+      if (result.rail === 'safepay') {
+        submitInvestment({
+          roundId: selectedRound.id,
+          amount: amountNum,
+          paymentMethod: 'safepay',
+          paymentRail: 'safepay',
+          trackerToken: result.trackerToken,
+          paymentReference: result.trackerToken,
+        });
+        window.location.assign(result.checkoutUrl);
+        return;
+      }
+
       const created = submitInvestment({
         roundId: selectedRound.id,
         amount: amountNum,
         paymentMethod,
-        paymentReference: paymentRef.trim() || `REF-${Date.now()}`,
+        paymentRail: 'manual',
+        paymentReference: result.paymentReference,
       });
       if (created) {
         setInvestSuccessMsg(
-          created.paymentStatus === 'approved'
-            ? `Investment confirmed & recorded on Sepolia (${created.blockchainTxHash?.slice(0, 14)}...).`
-            : `Escrow submission (${created.paymentReference}) queued for admin verification.`,
+          `Manual escrow proof (${created.paymentReference}) queued for admin verification.`,
         );
         setSelectedRound(null);
       }
@@ -289,60 +324,67 @@ export const StartupsPage: React.FC = () => {
           </section>
         )}
 
-        {/* Invest Modal */}
+        {/* Invest Modal (Frosted Glass Bottom Sheet on Mobile) */}
         {selectedRound && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
+          <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#0F172A]/35 p-0 backdrop-blur-sm sm:items-center sm:p-4">
             <form
               onSubmit={handleInvestSubmit}
-              className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl"
+              className="max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-[28px] border border-white/80 bg-white/82 px-5 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-[0_28px_70px_-18px_rgba(15,23,42,0.22),inset_0_1px_0_rgba(255,255,255,0.95)] backdrop-blur-2xl backdrop-saturate-[1.35] sm:rounded-[28px] sm:p-7"
             >
-              <h3 className="text-lg font-extrabold text-[#0F172A]">
+              {/* Mobile drag handle indicator */}
+              <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-black/15 sm:hidden" />
+
+              <h3 className="font-['Inter','Plus_Jakarta_Sans',sans-serif] text-[20px] font-semibold tracking-[-0.03em] text-[#1A1A1A]">
                 Invest in {selectedRound.startupName}
               </h3>
-              <p className="mt-0.5 text-xs text-[#64748B]">{selectedRound.title}</p>
+              <p className="mt-0.5 text-xs text-[#525A66]">{selectedRound.title}</p>
 
               <div className="mt-5">
-                <label className="mb-1.5 block text-xs font-semibold text-[#475569]">
-                  Investment Amount (USD) — Min {formatCurrency(selectedRound.minInvestment)}
+                <label className="mb-1.5 block text-xs font-medium text-[#374151]">
+                  Investment Amount (PKR) — Min {formatCurrency(selectedRound.minInvestment)}
                 </label>
                 <input
                   type="number"
+                  inputMode="numeric"
                   min={selectedRound.minInvestment}
                   step={100}
                   value={amountInput}
                   onChange={(e) => setAmountInput(e.target.value)}
-                  className="font-mono-num w-full rounded-[10px] border border-[#E2E8F0] px-3.5 py-2.5 text-base font-bold text-[#0F172A] focus:border-[#1A73E8] focus:outline-none"
+                  className="font-mono-num min-h-[48px] w-full rounded-xl border border-black/[0.08] bg-white/65 px-3.5 py-2.5 text-base font-bold text-[#1A1A1A] backdrop-blur-md transition focus:border-[#1A1A1A] focus:bg-white/95 focus:ring-2 focus:ring-[#1A1A1A]/10 focus:outline-none"
                 />
               </div>
 
               {/* Live Ownership Preview */}
-              <div className="mt-4 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5">
+              <div className="mt-4 rounded-xl border border-white/75 bg-white/55 p-3.5 backdrop-blur-md">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="text-[#64748B]">Estimated Round Stake</span>
-                  <span className="font-mono-num font-extrabold text-[#1A73E8]">
+                  <span className="text-[#525A66]">Estimated Round Stake</span>
+                  <span className="font-mono-num font-bold text-[#1A1A1A]">
                     {estOwnership.toFixed(2)}% ({estBps} bps)
                   </span>
                 </div>
               </div>
 
               <div className="mt-4">
-                <label className="mb-1.5 block text-xs font-semibold text-[#475569]">
+                <label className="mb-1.5 block text-xs font-medium text-[#374151]">
                   Payment Rail
                 </label>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                   {[
-                    { id: 'manual_bank', label: 'Bank Escrow' },
+                    { id: 'safepay', label: 'Safepay Sandbox' },
+                    { id: 'manual_bank', label: 'Bank Proof' },
                     { id: 'easypaisa', label: 'EasyPaisa' },
-                    { id: 'stripe_card', label: 'Instant Card' },
                   ].map((m) => (
                     <button
                       key={m.id}
                       type="button"
-                      onClick={() => setPaymentMethod(m.id as typeof paymentMethod)}
-                      className={`rounded-xl border px-2.5 py-2 text-xs font-bold transition ${
+                      onClick={() => {
+                        setPaymentMethod(m.id as typeof paymentMethod);
+                        setCheckoutError(null);
+                      }}
+                      className={`min-h-[44px] rounded-xl border px-3 py-2 text-xs font-semibold transition ${
                         paymentMethod === m.id
-                          ? 'border-[#1A73E8] bg-[#E8F0FE] text-[#1A73E8]'
-                          : 'border-[#E2E8F0] text-[#475569]'
+                          ? 'border-[#1A1A1A] bg-[#1A1A1A] text-white shadow-[0_8px_18px_-8px_rgba(0,0,0,0.35)]'
+                          : 'border-black/[0.08] bg-white/60 text-[#374151] hover:bg-white/90'
                       }`}
                     >
                       {m.label}
@@ -351,38 +393,65 @@ export const StartupsPage: React.FC = () => {
                 </div>
               </div>
 
-              {paymentMethod !== 'stripe_card' && (
+              {paymentMethod === 'safepay' ? (
+                <p className="mt-3 rounded-xl border border-[#DBEAFE] bg-[#EFF6FF]/85 px-3.5 py-2.5 text-[11.5px] leading-relaxed text-[#1E40AF]">
+                  You&apos;ll be redirected to Safepay&apos;s hosted sandbox checkout (web or
+                  mobile). Escrow status updates automatically after verified webhook confirmation.
+                </p>
+              ) : (
                 <div className="mt-4">
-                  <label className="mb-1.5 block text-xs font-semibold text-[#475569]">
+                  <label className="mb-1.5 block text-xs font-medium text-[#374151]">
                     Transfer Reference / Receipt ID
                   </label>
                   <input
                     type="text"
                     value={paymentRef}
                     onChange={(e) => setPaymentRef(e.target.value)}
-                    className="font-mono-num w-full rounded-[10px] border border-[#E2E8F0] px-3.5 py-2 text-xs text-[#0F172A] focus:border-[#1A73E8] focus:outline-none"
+                    className="font-mono-num min-h-[44px] w-full rounded-xl border border-black/[0.08] bg-white/65 px-3.5 py-2 text-xs text-[#1A1A1A] backdrop-blur-md transition focus:border-[#1A1A1A] focus:bg-white/95 focus:ring-2 focus:ring-[#1A1A1A]/10 focus:outline-none"
                   />
-                  <p className="mt-1 text-[11px] text-[#64748B]">
-                    Manual escrow transfers are verified by Admin before minting your Sepolia
+                  <p className="mt-1 text-[11px] text-[#525A66]">
+                    Manual Payment Proof fallback: verified by Admin before minting your Sepolia
                     receipt.
                   </p>
                 </div>
               )}
 
-              <div className="mt-6 flex justify-end gap-2.5">
+              {checkoutError && (
+                <div className="mt-4 rounded-xl border border-amber-200/85 bg-amber-50/85 px-3.5 py-2.5 text-[11.5px] font-medium text-amber-800 backdrop-blur-md">
+                  <div>{checkoutError}</div>
+                  {paymentMethod === 'safepay' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPaymentMethod('manual_bank');
+                        setCheckoutError(null);
+                      }}
+                      className="mt-1.5 font-bold text-[#1A1A1A] underline"
+                    >
+                      Switch to Manual Payment Proof
+                    </button>
+                  )}
+                </div>
+              )}
+
+              <div className="mt-6 flex flex-col-reverse gap-2.5 sm:flex-row sm:justify-end">
                 <button
                   type="button"
-                  onClick={() => setSelectedRound(null)}
-                  className="rounded-[10px] border border-[#E2E8F0] px-4 py-2 text-xs font-semibold text-[#475569]"
+                  onClick={() => {
+                    setSelectedRound(null);
+                    setCheckoutError(null);
+                  }}
+                  className="min-h-[46px] rounded-full border border-black/[0.1] bg-white/65 px-5 py-2.5 text-xs font-semibold text-[#374151] transition hover:bg-white"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  disabled={amountNum < selectedRound.minInvestment}
-                  className="rounded-[10px] bg-[#1A73E8] px-5 py-2 text-xs font-bold text-white disabled:opacity-50"
+                  disabled={checkoutLoading || amountNum < selectedRound.minInvestment}
+                  className="inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-full bg-[#1A1A1A] px-6 py-2.5 text-xs font-semibold text-white shadow-[0_12px_24px_-8px_rgba(0,0,0,0.3)] transition hover:bg-[#2E2E2E] disabled:opacity-50"
                 >
-                  Confirm Investment
+                  {checkoutLoading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                  {paymentMethod === 'safepay' ? 'Continue to Safepay' : 'Submit Proof'}
                 </button>
               </div>
             </form>

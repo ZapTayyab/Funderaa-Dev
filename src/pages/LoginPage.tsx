@@ -46,7 +46,7 @@ export const LoginPage: React.FC = () => {
   };
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center px-5 py-12 text-[#1A1A1A]">
+    <div className="relative flex min-h-[100dvh] items-center justify-center px-5 pt-[max(2.5rem,env(safe-area-inset-top))] pb-[max(2.5rem,env(safe-area-inset-bottom))] text-[#1A1A1A]">
       <AuthBackdrop />
 
       <div className="relative z-10 w-full max-w-[440px]">

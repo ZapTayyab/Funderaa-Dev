@@ -81,6 +81,164 @@
         }
       },
       "required": ["uid", "createdAt"]
+    },
+    "FundingRound": {
+      "title": "Funding Round",
+      "description": "Active startup funding round whose raisedAmount and investorCount are updated atomically by verified server webhooks.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "startupId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "raisedAmount": {
+          "type": "number",
+          "description": "Cumulative confirmed amount raised in PKR."
+        },
+        "investorCount": {
+          "type": "number",
+          "description": "Count of confirmed investments in this round."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["open", "closed", "funded"]
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "startupId", "raisedAmount", "investorCount", "status", "updatedAt"]
+    },
+    "Investment": {
+      "title": "Investment",
+      "description": "Investor checkout and escrow record updated idempotently by verified Safepay webhooks or admin review.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "investorEmail": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "startupId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "roundId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "amountPkr": {
+          "type": "number",
+          "description": "Verified investment amount in PKR."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "in_escrow", "confirmed", "failed", "refunded"]
+        },
+        "paymentRail": {
+          "type": "string",
+          "enum": ["safepay", "manual"]
+        },
+        "trackerToken": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "verifiedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "userId", "investorEmail", "startupId", "roundId", "amountPkr", "status", "paymentRail", "updatedAt"]
+    },
+    "InvestmentAudit": {
+      "title": "Investment Audit",
+      "description": "Immutable server-written audit entry prepared for Ethereum InvestmentLedger proof anchoring.",
+      "type": "object",
+      "properties": {
+        "investmentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "roundId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "startupId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "paymentRail": {
+          "type": "string",
+          "enum": ["safepay", "manual"]
+        },
+        "trackerToken": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "amountPkr": {
+          "type": "number"
+        },
+        "eventType": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "payloadHash": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending_on_chain", "anchored"]
+        },
+        "verifiedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["investmentId", "roundId", "startupId", "userId", "paymentRail", "trackerToken", "amountPkr", "eventType", "payloadHash", "status", "verifiedAt"]
     }
   },
   "firestore": {
@@ -91,6 +249,18 @@
     "/admins/{userId}": {
       "schema": { "$ref": "#/entities/AdminRecord" },
       "description": "Trusted admin allowlist checked by security rules; client writes denied."
+    },
+    "/fundingRounds/{roundId}": {
+      "schema": { "$ref": "#/entities/FundingRound" },
+      "description": "Startup funding rounds readable by authenticated users; updated strictly by verified backend webhooks or admins."
+    },
+    "/investments/{investmentId}": {
+      "schema": { "$ref": "#/entities/Investment" },
+      "description": "Investment escrow records isolated to owning investor or admin; written strictly by verified backend webhooks."
+    },
+    "/investmentAudits/{auditId}": {
+      "schema": { "$ref": "#/entities/InvestmentAudit" },
+      "description": "Immutable audit entries awaiting Ethereum InvestmentLedger anchoring; written strictly by verified backend webhooks."
     }
   }
 }

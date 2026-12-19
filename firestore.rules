@@ -106,6 +106,27 @@ service cloud.firestore {
       allow create, update, delete: if false;
     }
 
+    // Funding Rounds (readable by signed-in users; mutated only by verified backend webhook/admin)
+    match /fundingRounds/{roundId} {
+      allow get: if isValidId(roundId) && isSignedIn();
+      allow list: if isSignedIn();
+      allow create, update, delete: if false;
+    }
+
+    // Investments (PII & financial records strictly scoped to owner or verified admin; client writes denied)
+    match /investments/{investmentId} {
+      allow get: if isValidId(investmentId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create, update, delete: if false;
+    }
+
+    // Investment Audits for Ethereum InvestmentLedger (immutable server-only writes)
+    match /investmentAudits/{auditId} {
+      allow get: if isValidId(auditId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create, update, delete: if false;
+    }
+
     // Health-check connection doc (non-sensitive existence check denied cleanly or strictly scoped)
     match /test/connection {
       allow get: if false;

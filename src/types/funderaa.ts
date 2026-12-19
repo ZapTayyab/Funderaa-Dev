@@ -6,7 +6,7 @@ export type StartupStatus = 'pending' | 'approved' | 'rejected' | 'changes_reque
 
 export type RoundStatus = 'open' | 'closed' | 'funded';
 
-export type InvestmentStatus = 'pending' | 'confirmed' | 'failed' | 'refunded';
+export type InvestmentStatus = 'pending' | 'in_escrow' | 'confirmed' | 'failed' | 'refunded';
 
 export type PaymentStatus = 'awaiting_transfer' | 'under_review' | 'approved' | 'rejected' | 'released';
 
@@ -103,7 +103,10 @@ export interface InvestmentModel {
   roundTitle: string;
   amount: number;
   status: InvestmentStatus;
-  paymentMethod: 'manual_bank' | 'easypaisa' | 'stripe_card';
+  paymentMethod: 'manual_bank' | 'easypaisa' | 'stripe_card' | 'safepay';
+  paymentRail?: 'safepay' | 'manual';
+  trackerToken?: string;
+  verifiedAt?: string;
   paymentReference: string;
   paymentStatus: PaymentStatus;
   escrowStatus: 'pending' | 'held' | 'released' | 'refunded';

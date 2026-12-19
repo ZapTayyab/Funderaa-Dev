@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   CheckCircle2,
   Clock,
   Receipt,
   TrendingUp,
   Wallet,
+  XCircle,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { formatCurrency, formatRelativeTime, isApprovedInvestment } from '../utils/calculators';
@@ -13,6 +15,10 @@ import { TxHashBadge } from '../components/TxHashBadge';
 
 export const MyInvestmentsPage: React.FC = () => {
   const { currentUser, investments, submitProfitClaim } = useApp();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const paymentRailParam = searchParams.get('payment');
+  const paymentStatusParam = searchParams.get('status');
+  const trackerParam = searchParams.get('tracker');
   const [claimTarget, setClaimTarget] = useState<InvestmentModel | null>(null);
   const [payoutMethod, setPayoutMethod] = useState('Bank Transfer (IBAN)');
   const [bankName, setBankName] = useState('');
@@ -57,6 +63,45 @@ export const MyInvestmentsPage: React.FC = () => {
           Verified investments, ownership basis points, Sepolia receipts, and profit claims.
         </p>
       </div>
+
+      {paymentRailParam === 'safepay' && paymentStatusParam === 'success' && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#16A34A]/30 bg-[#F0FDF4] px-4 py-3 text-xs font-semibold text-[#15803D]">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+            <span>
+              Safepay checkout completed
+              {trackerParam ? ` (Tracker: ${trackerParam})` : ''}. Your investment moves into escrow
+              once Safepay&apos;s verified webhook confirms settlement.
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setSearchParams({})}
+            className="text-[11px] underline"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {paymentRailParam === 'safepay' && paymentStatusParam === 'cancelled' && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-800">
+          <div className="flex items-center gap-2">
+            <XCircle className="h-4 w-4 shrink-0" />
+            <span>
+              Safepay checkout was cancelled. No funds were captured—you can retry or submit a
+              Manual Payment Proof.
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setSearchParams({})}
+            className="text-[11px] underline"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {/* Summary Strip */}
       <div className="grid gap-4 sm:grid-cols-3">
@@ -227,8 +272,17 @@ export const MyInvestmentsPage: React.FC = () => {
                     )}
 
                     {!profitAvailable && !claimPending && !paidOnChain && (
-                      <div className="flex items-center justify-between text-[11px] text-[#94A3B8]">
-                        <span>Ref: {inv.paymentReference}</span>
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#64748B]">
+                        <span className="inline-flex items-center gap-1.5">
+                          {inv.paymentRail === 'safepay' && (
+                            <span className="rounded-full border border-[#DBEAFE] bg-[#EFF6FF] px-2 py-0.5 text-[10px] font-bold text-[#1D4ED8] uppercase">
+                              Safepay
+                            </span>
+                          )}
+                          <span className="font-mono-num">
+                            {inv.trackerToken ? `Tracker: ${inv.trackerToken}` : `Ref: ${inv.paymentReference}`}
+                          </span>
+                        </span>
                         <span>{formatRelativeTime(inv.createdAt)}</span>
                       </div>
                     )}
@@ -240,15 +294,18 @@ export const MyInvestmentsPage: React.FC = () => {
         )}
       </section>
 
-      {/* Claim Profit Modal */}
+      {/* Claim Profit Modal (Frosted Glass Bottom Sheet on Mobile) */}
       {claimTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#0F172A]/35 p-0 backdrop-blur-sm sm:items-center sm:p-4">
           <form
             onSubmit={handleClaimSubmit}
-            className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl"
+            className="max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-[28px] border border-white/80 bg-white/82 px-5 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-[0_28px_70px_-18px_rgba(15,23,42,0.22),inset_0_1px_0_rgba(255,255,255,0.95)] backdrop-blur-2xl backdrop-saturate-[1.35] sm:rounded-[28px] sm:p-6"
           >
-            <h3 className="text-lg font-extrabold text-[#0F172A]">Request Profit Withdrawal</h3>
-            <p className="mt-1 text-xs text-[#64748B]">
+            <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-black/15 sm:hidden" />
+            <h3 className="font-['Inter','Plus_Jakarta_Sans',sans-serif] text-[20px] font-semibold tracking-[-0.03em] text-[#1A1A1A]">
+              Request Profit Withdrawal
+            </h3>
+            <p className="mt-1 text-xs text-[#525A66]">
               {claimTarget.startupName} — Distributable Share:{' '}
               <strong className="text-[#16A34A]">
                 {formatCurrency(claimTarget.profitAmountUsd ?? 0)}
@@ -258,13 +315,13 @@ export const MyInvestmentsPage: React.FC = () => {
             <div className="mt-4 space-y-3.5">
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-[#475569]">
+                  <label className="mb-1 block text-xs font-medium text-[#374151]">
                     Payout Method
                   </label>
                   <select
                     value={payoutMethod}
                     onChange={(e) => setPayoutMethod(e.target.value)}
-                    className="w-full rounded-[10px] border border-[#E2E8F0] px-3 py-2 text-xs text-[#0F172A]"
+                    className="min-h-[44px] w-full rounded-xl border border-black/[0.08] bg-white/65 px-3 py-2 text-xs text-[#1A1A1A]"
                   >
                     <option value="Bank Transfer (IBAN)">Bank Transfer (IBAN)</option>
                     <option value="EasyPaisa">EasyPaisa Mobile Account</option>
@@ -273,7 +330,7 @@ export const MyInvestmentsPage: React.FC = () => {
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-[#475569]">
+                  <label className="mb-1 block text-xs font-medium text-[#374151]">
                     Bank / Wallet Name
                   </label>
                   <input
@@ -281,12 +338,12 @@ export const MyInvestmentsPage: React.FC = () => {
                     value={bankName}
                     onChange={(e) => setBankName(e.target.value)}
                     placeholder="e.g. HBL / Meezan"
-                    className="w-full rounded-[10px] border border-[#E2E8F0] px-3 py-2 text-xs text-[#0F172A]"
+                    className="min-h-[44px] w-full rounded-xl border border-black/[0.08] bg-white/65 px-3 py-2 text-xs text-[#1A1A1A]"
                   />
                 </div>
               </div>
               <div>
-                <label className="mb-1 block text-xs font-semibold text-[#475569]">
+                <label className="mb-1 block text-xs font-medium text-[#374151]">
                   Account Title
                 </label>
                 <input
@@ -294,11 +351,11 @@ export const MyInvestmentsPage: React.FC = () => {
                   required
                   value={accountTitle}
                   onChange={(e) => setAccountTitle(e.target.value)}
-                  className="w-full rounded-[10px] border border-[#E2E8F0] px-3 py-2 text-xs text-[#0F172A]"
+                  className="min-h-[44px] w-full rounded-xl border border-black/[0.08] bg-white/65 px-3 py-2 text-xs text-[#1A1A1A]"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-semibold text-[#475569]">
+                <label className="mb-1 block text-xs font-medium text-[#374151]">
                   IBAN / Account Number / Wallet Address
                 </label>
                 <input
@@ -307,22 +364,22 @@ export const MyInvestmentsPage: React.FC = () => {
                   value={accountNumber}
                   onChange={(e) => setAccountNumber(e.target.value)}
                   placeholder="PK36HABB0001234567890123"
-                  className="font-mono-num w-full rounded-[10px] border border-[#E2E8F0] px-3 py-2 text-xs text-[#0F172A]"
+                  className="font-mono-num min-h-[44px] w-full rounded-xl border border-black/[0.08] bg-white/65 px-3 py-2 text-xs text-[#1A1A1A]"
                 />
               </div>
             </div>
 
-            <div className="mt-6 flex justify-end gap-2.5">
+            <div className="mt-6 flex flex-col-reverse gap-2.5 sm:flex-row sm:justify-end">
               <button
                 type="button"
                 onClick={() => setClaimTarget(null)}
-                className="rounded-[10px] border border-[#E2E8F0] px-4 py-2 text-xs font-semibold text-[#475569]"
+                className="min-h-[46px] rounded-full border border-black/[0.1] bg-white/65 px-5 py-2.5 text-xs font-semibold text-[#374151]"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="rounded-[10px] bg-[#00C896] px-4 py-2 text-xs font-bold text-white"
+                className="min-h-[46px] rounded-full bg-[#1A1A1A] px-6 py-2.5 text-xs font-semibold text-white shadow-[0_12px_24px_-8px_rgba(0,0,0,0.3)]"
               >
                 Request Withdrawal
               </button>

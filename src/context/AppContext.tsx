@@ -103,8 +103,10 @@ interface CreateRoundInput {
 interface InvestInput {
   roundId: string;
   amount: number;
-  paymentMethod: 'manual_bank' | 'easypaisa' | 'stripe_card';
+  paymentMethod: 'manual_bank' | 'easypaisa' | 'stripe_card' | 'safepay';
   paymentReference: string;
+  paymentRail?: 'safepay' | 'manual';
+  trackerToken?: string;
 }
 
 interface AppContextValue {
@@ -712,13 +714,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (!round) return null;
     const nowIso = new Date().toISOString();
     const isInstant = input.paymentMethod === 'stripe_card';
+    const isSafepay = input.paymentMethod === 'safepay';
     const nextRaised = isInstant ? round.raisedAmount + input.amount : round.raisedAmount;
     const txHash = isInstant ? generateSepoliaTxHash(input.roundId) : undefined;
     const pct = isInstant ? calculateOwnershipPercent(input.amount, Math.max(nextRaised, 1)) : undefined;
     const bps = isInstant ? calculateOwnershipBasisPoints(input.amount, Math.max(nextRaised, 1)) : undefined;
 
     const inv: InvestmentModel = {
-      id: `inv-${Date.now()}`,
+      id: input.trackerToken ? `sp_${input.trackerToken}` : `inv-${Date.now()}`,
       investorId: currentUser.uid,
       investorName: currentUser.displayName,
       startupId: round.startupId,
@@ -728,8 +731,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       amount: input.amount,
       status: isInstant ? 'confirmed' : 'pending',
       paymentMethod: input.paymentMethod,
+      paymentRail: input.paymentRail ?? (isSafepay ? 'safepay' : 'manual'),
+      trackerToken: input.trackerToken,
       paymentReference: input.paymentReference,
-      paymentStatus: isInstant ? 'approved' : 'under_review',
+      paymentStatus: isInstant ? 'approved' : isSafepay ? 'awaiting_transfer' : 'under_review',
       escrowStatus: isInstant ? 'held' : 'pending',
       blockchainTxHash: txHash,
       ownershipPercent: pct,
@@ -756,10 +761,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       notifications: [
         {
           id: `notif-${Date.now()}`,
-          title: isInstant ? 'Investment Confirmed & Recorded On-Chain' : 'Escrow Payment Submitted',
+          title: isInstant
+            ? 'Investment Confirmed & Recorded On-Chain'
+            : isSafepay
+              ? 'Safepay Checkout Initialized'
+              : 'Escrow Payment Submitted',
           body: isInstant
             ? `Your $${input.amount.toLocaleString()} investment in ${round.startupName} is confirmed on Sepolia.`
-            : `Your $${input.amount.toLocaleString()} manual transfer (${input.paymentReference}) is pending admin verification.`,
+            : isSafepay
+              ? `Safepay session ${input.trackerToken ?? input.paymentReference} initialized for ${round.startupName}. Awaiting verified webhook confirmation.`
+              : `Your $${input.amount.toLocaleString()} manual transfer (${input.paymentReference}) is pending admin verification.`,
           type: isInstant ? 'success' : 'info',
           read: false,
           createdAt: nowIso,

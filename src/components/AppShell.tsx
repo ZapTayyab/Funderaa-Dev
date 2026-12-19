@@ -59,10 +59,10 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
   };
 
   return (
-    <div className="flex min-h-screen bg-[#F8FAFF] text-[#0F172A]">
-      {/* Desktop Floating Rail Sidebar matching main_layout.dart */}
+    <div className="flex min-h-[100dvh] bg-[#FAFAFB] text-[#1A1A1A]">
+      {/* Desktop Floating Rail Sidebar matching Funderaa charcoal aesthetic */}
       <aside className="hidden lg:flex lg:w-[108px] lg:shrink-0 lg:flex-col lg:p-4">
-        <div className="sticky top-4 flex h-[calc(100vh-32px)] flex-col items-center justify-between rounded-[24px] border border-[#1E293B] bg-[#0B1120] py-6 shadow-[0_8px_24px_rgba(7,9,12,0.18)]">
+        <div className="sticky top-4 flex h-[calc(100vh-32px)] flex-col items-center justify-between rounded-[24px] border border-white/10 bg-[#1A1A1A] py-6 shadow-[0_14px_34px_-10px_rgba(15,23,42,0.28)]">
           <button
             type="button"
             onClick={() => navigate('/dashboard')}
@@ -109,15 +109,15 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
       </aside>
 
       {/* Main Content Area */}
-      <div className="flex min-w-0 flex-1 flex-col pb-20 lg:pb-0">
-        {/* Top Utility Strip */}
-        <header className="sticky top-0 z-30 border-b border-[#E2E8F0] bg-white/90 px-4 py-3 backdrop-blur-md lg:px-8">
+      <div className="flex min-w-0 flex-1 flex-col pb-[calc(5.25rem+env(safe-area-inset-bottom))] lg:pb-0">
+        {/* Top Utility Strip (Frosted Glass) */}
+        <header className="sticky top-0 z-30 border-b border-black/[0.06] bg-white/75 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 backdrop-blur-xl backdrop-saturate-[1.35] lg:px-8">
           <div className="mx-auto flex max-w-[1360px] items-center justify-between gap-4">
             <div className="flex items-center gap-3">
-              <span className="text-lg font-extrabold tracking-tight text-[#0F172A] lg:hidden">
+              <span className="font-['Inter','Plus_Jakarta_Sans',sans-serif] text-[18px] font-semibold tracking-[-0.03em] text-[#1A1A1A] lg:hidden">
                 Funderaa<span className="text-[#3B82F6]">.</span>
               </span>
-              <span className="hidden rounded-full border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-1 text-[11px] font-bold tracking-wider text-[#475569] uppercase sm:inline-block">
+              <span className="hidden rounded-full border border-black/[0.07] bg-white/70 px-3 py-1 text-[11px] font-semibold tracking-wider text-[#525A66] uppercase sm:inline-block">
                 {currentUser.role === 'entrepreneur'
                   ? 'Founder Workspace'
                   : currentUser.role === 'admin'
@@ -189,29 +189,33 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
         </main>
       </div>
 
-      {/* Mobile Bottom Navigation */}
-      <nav className="fixed inset-x-0 bottom-0 z-30 flex h-16 items-center border-t border-[#E2E8F0] bg-white px-2 lg:hidden">
-        {tabs.map((tab) => {
-          const Icon = tab.icon;
-          return (
-            <NavLink
-              key={tab.to}
-              to={tab.to}
-              className={({ isActive }) =>
-                `flex flex-1 flex-col items-center justify-center gap-1 py-1 text-[11px] font-semibold ${
-                  isActive ? 'text-[#1A73E8]' : 'text-[#94A3B8]'
-                }`
-              }
-            >
-              <Icon className="h-5 w-5" />
-              <span>{tab.label}</span>
-            </NavLink>
-          );
-        })}
+      {/* Mobile Bottom Navigation (Frosted Glass Dock with Safe-Area Support) */}
+      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-white/80 bg-white/78 px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-10px_30px_-14px_rgba(15,23,42,0.12)] backdrop-blur-2xl backdrop-saturate-[1.4] lg:hidden">
+        <div className="mx-auto flex max-w-md items-center justify-around gap-1">
+          {tabs.map((tab) => {
+            const Icon = tab.icon;
+            return (
+              <NavLink
+                key={tab.to}
+                to={tab.to}
+                className={({ isActive }) =>
+                  `flex min-h-[48px] flex-1 flex-col items-center justify-center gap-1 rounded-2xl px-1.5 py-1.5 text-[10.5px] font-semibold transition ${
+                    isActive
+                      ? 'bg-[#1A1A1A] text-white shadow-[0_6px_16px_-6px_rgba(15,23,42,0.38)]'
+                      : 'text-[#6B7280] hover:bg-black/[0.04] hover:text-[#1A1A1A]'
+                  }`
+                }
+              >
+                <Icon className="h-[19px] w-[19px]" />
+                <span className="truncate">{tab.label}</span>
+              </NavLink>
+            );
+          })}
+        </div>
       </nav>
 
       {/* Floating FundLi AI Assistant Button */}
-      <div className="fixed right-5 bottom-20 z-40 lg:bottom-6">
+      <div className="fixed right-4 bottom-[calc(5.2rem+env(safe-area-inset-bottom))] z-40 lg:right-5 lg:bottom-6">
         <button
           type="button"
           onClick={() => setChatOpen(true)}
