@@ -1,0 +1,1236 @@
+import React, { createContext, useContext, useEffect, useState } from 'react';
+import {
+  DEMO_INVESTMENTS,
+  DEMO_NOTIFICATIONS,
+  DEMO_ROUNDS,
+  DEMO_STARTUPS,
+  DEMO_TICKETS,
+  DEMO_USERS,
+} from '../data/seedData';
+import type {
+  FundingRoundModel,
+  InvestmentModel,
+  NotificationModel,
+  StartupModel,
+  StartupStatus,
+  SupportTicketModel,
+  UserModel,
+  UserRole,
+} from '../types/funderaa';
+import {
+  onAuthStateChanged,
+  signInWithPopup,
+  signOut as firebaseSignOut,
+} from 'firebase/auth';
+import {
+  doc,
+  getDoc,
+  serverTimestamp,
+  setDoc,
+} from 'firebase/firestore';
+import {
+  auth,
+  db,
+  googleProvider,
+  handleFirestoreError,
+  OperationType,
+} from '../lib/firebase';
+import {
+  calculateOwnershipBasisPoints,
+  calculateOwnershipPercent,
+  calculateProfitDistribution,
+  generateSepoliaTxHash,
+} from '../utils/calculators';
+
+interface PersistedState {
+  users: UserModel[];
+  currentUserId: string | null;
+  startups: StartupModel[];
+  rounds: FundingRoundModel[];
+  investments: InvestmentModel[];
+  tickets: SupportTicketModel[];
+  notifications: NotificationModel[];
+}
+
+const STORAGE_KEY = 'funderaa_web_state_v1';
+
+function loadInitialState(): PersistedState {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as PersistedState;
+      if (parsed && Array.isArray(parsed.users) && Array.isArray(parsed.startups)) {
+        return parsed;
+      }
+    }
+  } catch {
+    // Fallback to seed data
+  }
+  return {
+    users: DEMO_USERS,
+    currentUserId: null,
+    startups: DEMO_STARTUPS,
+    rounds: DEMO_ROUNDS,
+    investments: DEMO_INVESTMENTS,
+    tickets: DEMO_TICKETS,
+    notifications: DEMO_NOTIFICATIONS,
+  };
+}
+
+interface CreateStartupInput {
+  name: string;
+  industry: string;
+  location: string;
+  currentStage: string;
+  teamSize: number;
+  targetAmount: number;
+  equityOffered: number;
+  valuation: number;
+  website?: string;
+  businessRegNumber?: string;
+  monthlyRevenue?: string;
+  description: string;
+}
+
+interface CreateRoundInput {
+  startupId: string;
+  title: string;
+  targetAmount: number;
+  minInvestment: number;
+  deadlineDays: number;
+}
+
+interface InvestInput {
+  roundId: string;
+  amount: number;
+  paymentMethod: 'manual_bank' | 'easypaisa' | 'stripe_card';
+  paymentReference: string;
+}
+
+interface AppContextValue {
+  users: UserModel[];
+  currentUser: UserModel | null;
+  startups: StartupModel[];
+  rounds: FundingRoundModel[];
+  investments: InvestmentModel[];
+  tickets: SupportTicketModel[];
+  notifications: NotificationModel[];
+  unreadNotificationsCount: number;
+
+  loginWithEmail: (
+    email: string,
+    password: string,
+  ) => {
+    ok: boolean;
+    error?: string;
+    requiresVerification?: boolean;
+    email?: string;
+    demoCode?: string;
+  };
+  loginAsRole: (role: UserRole) => void;
+  loginWithGoogle: (preferredRole?: 'investor' | 'entrepreneur') => Promise<{
+    ok: boolean;
+    error?: string;
+  }>;
+  registerUser: (input: {
+    displayName: string;
+    email: string;
+    password: string;
+    role: UserRole;
+  }) => {
+    ok: boolean;
+    error?: string;
+    requiresVerification?: boolean;
+    email?: string;
+    verificationCode?: string;
+  };
+  verifyEmailCode: (email: string, code: string) => { ok: boolean; error?: string };
+  resendVerificationCode: (email: string) => { ok: boolean; code?: string; error?: string };
+  logout: () => void;
+
+  updateProfile: (input: { displayName?: string; walletAddress?: string }) => void;
+  submitKycVerification: (input: {
+    idType: string;
+    frontFileName: string;
+    backFileName: string;
+    selfieFileName: string;
+  }) => void;
+
+  createStartup: (input: CreateStartupInput) => StartupModel | null;
+  moderateStartup: (startupId: string, status: StartupStatus, notes?: string) => void;
+  createFundingRound: (input: CreateRoundInput) => FundingRoundModel | null;
+
+  submitInvestment: (input: InvestInput) => InvestmentModel | null;
+  reviewPaymentSubmission: (investmentId: string, approve: boolean) => void;
+  reviewUserVerification: (userId: string, approve: boolean, rejectionReason?: string) => void;
+
+  initiateProfitDistribution: (roundId: string, profitPoolUsd: number) => boolean;
+  releaseStartupProfits: (
+    startupId: string,
+    profitPoolUsd: number,
+    roundId?: string,
+  ) => { ok: boolean; notifiedCount: number; emails: string[] };
+  submitProfitClaim: (
+    investmentId: string,
+    payoutDetails: { method: string; accountTitle: string; accountNumber: string; bankName?: string },
+  ) => void;
+  dismissProfitPopup: (investmentId: string) => void;
+  completeProfitPayout: (investmentId: string, payoutReference: string) => void;
+
+  createSupportTicket: (subject: string, message: string) => void;
+  respondToTicket: (ticketId: string, response: string) => void;
+  markNotificationsRead: () => void;
+  broadcastNotification: (title: string, body: string) => void;
+  resetDemoData: () => void;
+}
+
+const AppContext = createContext<AppContextValue | null>(null);
+
+export function AppProvider({ children }: { children: React.ReactNode }) {
+  const [state, setState] = useState<PersistedState>(loadInitialState);
+
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
+      if (!firebaseUser || !firebaseUser.email) return;
+      const email = firebaseUser.email.toLowerCase();
+      setState((prev) => {
+        const exists = prev.users.some((u) => u.uid === firebaseUser.uid || u.email.toLowerCase() === email);
+        if (exists) return prev;
+        const hydrated: UserModel = {
+          uid: firebaseUser.uid,
+          email,
+          displayName: firebaseUser.displayName || email.split('@')[0],
+          role: 'investor',
+          emailVerified: firebaseUser.emailVerified,
+          isVerified: false,
+          verificationStatus: 'unverified',
+          verificationAttempts: 0,
+          createdAt: new Date().toISOString(),
+        };
+        return {
+          ...prev,
+          users: [hydrated, ...prev.users],
+        };
+      });
+    });
+    return unsubscribe;
+  }, []);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [state]);
+
+  const currentUser =
+    state.users.find((u) => u.uid === state.currentUserId) ?? null;
+
+  const generateOtpCode = () =>
+    String(Math.floor(100000 + Math.random() * 900000));
+
+  const loginWithEmail = (email: string, password: string) => {
+    const normalized = email.trim().toLowerCase();
+    if (!normalized || !password.trim()) {
+      return { ok: false, error: 'Please enter both email and password.' };
+    }
+    const existing = state.users.find((u) => u.email.toLowerCase() === normalized);
+    if (!existing) {
+      return {
+        ok: false,
+        error: 'Account not found. Try a Demo Quick Sign-In role below or register.',
+      };
+    }
+    if (existing.password && existing.password !== password) {
+      return {
+        ok: false,
+        error: 'Incorrect password. Please check your credentials and try again.',
+      };
+    }
+    if (existing.emailVerified === false) {
+      const activeCode = existing.emailVerificationCode || generateOtpCode();
+      if (!existing.emailVerificationCode) {
+        setState((prev) => ({
+          ...prev,
+          users: prev.users.map((u) =>
+            u.uid === existing.uid
+              ? {
+                  ...u,
+                  emailVerificationCode: activeCode,
+                  emailVerificationSentAt: new Date().toISOString(),
+                }
+              : u,
+          ),
+        }));
+      }
+      return {
+        ok: false,
+        requiresVerification: true,
+        email: existing.email,
+        demoCode: activeCode,
+        error: 'Please verify your email address before signing in.',
+      };
+    }
+    setState((prev) => ({ ...prev, currentUserId: existing.uid }));
+    return { ok: true };
+  };
+
+  const loginAsRole = (role: UserRole) => {
+    const target =
+      state.users.find((u) => u.role === role) ??
+      state.users[0];
+    setState((prev) => ({ ...prev, currentUserId: target.uid }));
+  };
+
+  const loginWithGoogle = async (preferredRole: 'investor' | 'entrepreneur' = 'investor') => {
+    try {
+      const credential = await signInWithPopup(auth, googleProvider);
+      const fbUser = credential.user;
+      const email = fbUser.email?.trim().toLowerCase();
+      if (!email) {
+        return { ok: false, error: 'Google account did not return an email address.' };
+      }
+
+      const displayName = (fbUser.displayName?.trim() || email.split('@')[0]).slice(0, 100);
+      const userDocPath = `users/${fbUser.uid}`;
+      const userRef = doc(db, 'users', fbUser.uid);
+
+      let resolvedRole: UserRole = preferredRole;
+
+      try {
+        const snapshot = await getDoc(userRef);
+        if (snapshot.exists()) {
+          const data = snapshot.data();
+          if (data.role === 'investor' || data.role === 'entrepreneur' || data.role === 'admin') {
+            resolvedRole = data.role;
+          }
+        } else {
+          const payload: Record<string, unknown> = {
+            uid: fbUser.uid,
+            email,
+            displayName,
+            role: preferredRole,
+            emailVerified: fbUser.emailVerified,
+            authProvider: 'google',
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          };
+          if (fbUser.photoURL && fbUser.photoURL.length <= 512) {
+            payload.photoUrl = fbUser.photoURL;
+          }
+          await setDoc(userRef, payload);
+        }
+      } catch (fsErr) {
+        handleFirestoreError(fsErr, OperationType.WRITE, userDocPath);
+      }
+
+      setState((prev) => {
+        const existingLocal = prev.users.find(
+          (u) => u.uid === fbUser.uid || u.email.toLowerCase() === email,
+        );
+        const nowIso = new Date().toISOString();
+        if (existingLocal) {
+          return {
+            ...prev,
+            users: prev.users.map((u) =>
+              u.uid === existingLocal.uid
+                ? {
+                    ...u,
+                    displayName: existingLocal.displayName || displayName,
+                    role: resolvedRole,
+                    emailVerified: true,
+                  }
+                : u,
+            ),
+            currentUserId: existingLocal.uid,
+          };
+        }
+
+        const newUser: UserModel = {
+          uid: fbUser.uid,
+          email,
+          displayName,
+          role: resolvedRole,
+          emailVerified: fbUser.emailVerified,
+          isVerified: false,
+          verificationStatus: 'unverified',
+          verificationAttempts: 0,
+          createdAt: nowIso,
+        };
+        return {
+          ...prev,
+          users: [newUser, ...prev.users],
+          currentUserId: newUser.uid,
+          notifications: [
+            {
+              id: `notif-${Date.now()}`,
+              title: 'Signed in with Google',
+              body: `Welcome to Funderaa, ${displayName}. Your account (${email}) is connected.`,
+              type: 'success',
+              read: false,
+              recipientId: newUser.uid,
+              createdAt: nowIso,
+            },
+            ...prev.notifications,
+          ],
+        };
+      });
+
+      return { ok: true };
+    } catch (err: unknown) {
+      const code = typeof err === 'object' && err !== null && 'code' in err ? String((err as { code: unknown }).code) : '';
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        return { ok: false, error: 'Google sign-in was canceled before completion.' };
+      }
+      if (code === 'auth/popup-blocked') {
+        return { ok: false, error: 'Popup was blocked by your browser. Please allow popups and try again.' };
+      }
+      const message = err instanceof Error ? err.message : 'Unable to sign in with Google right now.';
+      return { ok: false, error: message };
+    }
+  };
+
+  const registerUser = ({
+    displayName,
+    email,
+    password,
+    role,
+  }: {
+    displayName: string;
+    email: string;
+    password: string;
+    role: UserRole;
+  }) => {
+    const normalized = email.trim().toLowerCase();
+    const existing = state.users.find((u) => u.email.toLowerCase() === normalized);
+    if (existing && existing.emailVerified !== false) {
+      return { ok: false, error: 'An account with this email already exists.' };
+    }
+
+    const code = generateOtpCode();
+    const nowIso = new Date().toISOString();
+
+    if (existing && existing.emailVerified === false) {
+      setState((prev) => ({
+        ...prev,
+        users: prev.users.map((u) =>
+          u.uid === existing.uid
+            ? {
+                ...u,
+                displayName: displayName.trim() || normalized.split('@')[0],
+                password,
+                role,
+                emailVerificationCode: code,
+                emailVerificationSentAt: nowIso,
+              }
+            : u,
+        ),
+      }));
+      return {
+        ok: true,
+        requiresVerification: true,
+        email: normalized,
+        verificationCode: code,
+      };
+    }
+
+    const newUser: UserModel = {
+      uid: `user-${Date.now()}`,
+      email: normalized,
+      displayName: displayName.trim() || normalized.split('@')[0],
+      role,
+      password,
+      emailVerified: false,
+      emailVerificationCode: code,
+      emailVerificationSentAt: nowIso,
+      isVerified: false,
+      verificationStatus: 'unverified',
+      verificationAttempts: 0,
+      createdAt: nowIso,
+    };
+    setState((prev) => ({
+      ...prev,
+      users: [newUser, ...prev.users],
+    }));
+    return {
+      ok: true,
+      requiresVerification: true,
+      email: normalized,
+      verificationCode: code,
+    };
+  };
+
+  const verifyEmailCode = (email: string, code: string) => {
+    const normalized = email.trim().toLowerCase();
+    const cleanCode = code.trim();
+    const target = state.users.find((u) => u.email.toLowerCase() === normalized);
+    if (!target) {
+      return { ok: false, error: 'Account not found for verification.' };
+    }
+    if (!cleanCode || cleanCode.length !== 6) {
+      return { ok: false, error: 'Please enter the full 6-digit verification code.' };
+    }
+    if (target.emailVerificationCode !== cleanCode) {
+      return { ok: false, error: 'Invalid verification code. Please check your inbox preview and try again.' };
+    }
+
+    const nowIso = new Date().toISOString();
+    setState((prev) => ({
+      ...prev,
+      users: prev.users.map((u) =>
+        u.uid === target.uid
+          ? {
+              ...u,
+              emailVerified: true,
+              emailVerificationCode: undefined,
+            }
+          : u,
+      ),
+      currentUserId: target.uid,
+      notifications: [
+        {
+          id: `notif-${Date.now()}`,
+          title: 'Email Verified & Account Activated',
+          body: `Welcome to Funderaa, ${target.displayName}. Your email ${target.email} is confirmed.`,
+          type: 'success',
+          read: false,
+          recipientId: target.uid,
+          createdAt: nowIso,
+        },
+        ...prev.notifications,
+      ],
+    }));
+    return { ok: true };
+  };
+
+  const resendVerificationCode = (email: string) => {
+    const normalized = email.trim().toLowerCase();
+    const target = state.users.find((u) => u.email.toLowerCase() === normalized);
+    if (!target) {
+      return { ok: false, error: 'Account not found.' };
+    }
+    const newCode = generateOtpCode();
+    setState((prev) => ({
+      ...prev,
+      users: prev.users.map((u) =>
+        u.uid === target.uid
+          ? {
+              ...u,
+              emailVerificationCode: newCode,
+              emailVerificationSentAt: new Date().toISOString(),
+            }
+          : u,
+      ),
+    }));
+    return { ok: true, code: newCode };
+  };
+
+  const logout = () => {
+    void firebaseSignOut(auth).catch(() => {
+      // Ignore sign-out errors when user used local email login
+    });
+    setState((prev) => ({ ...prev, currentUserId: null }));
+  };
+
+  const updateProfile = (input: { displayName?: string; walletAddress?: string }) => {
+    if (!currentUser) return;
+    setState((prev) => ({
+      ...prev,
+      users: prev.users.map((u) =>
+        u.uid === currentUser.uid
+          ? {
+              ...u,
+              displayName: input.displayName ?? u.displayName,
+              walletAddress:
+                input.walletAddress !== undefined ? input.walletAddress : u.walletAddress,
+            }
+          : u,
+      ),
+    }));
+  };
+
+  const submitKycVerification = (input: {
+    idType: string;
+    frontFileName: string;
+    backFileName: string;
+    selfieFileName: string;
+  }) => {
+    if (!currentUser) return;
+    setState((prev) => ({
+      ...prev,
+      users: prev.users.map((u) =>
+        u.uid === currentUser.uid
+          ? {
+              ...u,
+              verificationStatus: 'pending',
+              verificationIdType: input.idType,
+              verificationIdFrontName: input.frontFileName,
+              verificationIdBackName: input.backFileName,
+              verificationSelfieName: input.selfieFileName,
+              verificationSubmittedAt: new Date().toISOString(),
+              verificationAttempts: (u.verificationAttempts || 0) + 1,
+              verificationRejectionReason: undefined,
+            }
+          : u,
+      ),
+      notifications: [
+        {
+          id: `notif-${Date.now()}`,
+          title: 'KYC Submission Received',
+          body: 'Your identity verification documents have been queued for admin review.',
+          type: 'info',
+          read: false,
+          createdAt: new Date().toISOString(),
+        },
+        ...prev.notifications,
+      ],
+    }));
+  };
+
+  const createStartup = (input: CreateStartupInput): StartupModel | null => {
+    if (!currentUser) return null;
+    const nowIso = new Date().toISOString();
+    const num = Math.floor(105000 + Math.random() * 89000);
+    const startup: StartupModel = {
+      id: `startup-${Date.now()}`,
+      startupNumber: `FDR-${num}`,
+      founderId: currentUser.uid,
+      founderName: currentUser.displayName,
+      name: input.name,
+      industry: input.industry,
+      location: input.location,
+      currentStage: input.currentStage,
+      teamSize: input.teamSize,
+      targetAmount: input.targetAmount,
+      equityOffered: input.equityOffered,
+      valuation: input.valuation,
+      website: input.website,
+      businessRegNumber: input.businessRegNumber,
+      monthlyRevenue: input.monthlyRevenue,
+      description: input.description,
+      status: 'pending',
+      riskScore: 15,
+      riskFlags: [],
+      documentsVerified: true,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+    setState((prev) => ({
+      ...prev,
+      startups: [startup, ...prev.startups],
+      notifications: [
+        {
+          id: `notif-${Date.now()}`,
+          title: 'Startup Submitted for Review',
+          body: `${startup.name} (${startup.startupNumber}) is pending admin moderation.`,
+          type: 'info',
+          read: false,
+          createdAt: nowIso,
+        },
+        ...prev.notifications,
+      ],
+    }));
+    return startup;
+  };
+
+  const moderateStartup = (startupId: string, status: StartupStatus, notes?: string) => {
+    const target = state.startups.find((s) => s.id === startupId);
+    if (!target) return;
+    const nowIso = new Date().toISOString();
+    setState((prev) => ({
+      ...prev,
+      startups: prev.startups.map((s) =>
+        s.id === startupId
+          ? {
+              ...s,
+              status,
+              adminNotes: notes ?? s.adminNotes,
+              rejectionReason: status === 'rejected' ? notes : undefined,
+              updatedAt: nowIso,
+            }
+          : s,
+      ),
+      notifications: [
+        {
+          id: `notif-${Date.now()}`,
+          title: `Startup ${status === 'approved' ? 'Approved' : status === 'rejected' ? 'Rejected' : 'Updated'}`,
+          body: `${target.name} moderation status updated to ${status.replace('_', ' ')}.`,
+          type: status === 'approved' ? 'success' : 'warning',
+          read: false,
+          createdAt: nowIso,
+        },
+        ...prev.notifications,
+      ],
+    }));
+  };
+
+  const createFundingRound = (input: CreateRoundInput): FundingRoundModel | null => {
+    if (!currentUser) return null;
+    const startup = state.startups.find((s) => s.id === input.startupId);
+    if (!startup) return null;
+    const nowIso = new Date().toISOString();
+    const round: FundingRoundModel = {
+      id: `round-${Date.now()}`,
+      startupId: startup.id,
+      startupName: startup.name,
+      founderId: currentUser.uid,
+      title: input.title,
+      targetAmount: input.targetAmount,
+      raisedAmount: 0,
+      minInvestment: input.minInvestment,
+      status: 'open',
+      deadline: new Date(Date.now() + input.deadlineDays * 86400000).toISOString(),
+      investorCount: 0,
+      valuation: startup.valuation,
+      settlementStatus: 'unreleased',
+      totalDistributedUsd: 0,
+      distributionCount: 0,
+      createdAt: nowIso,
+    };
+    setState((prev) => ({
+      ...prev,
+      rounds: [round, ...prev.rounds],
+      notifications: [
+        {
+          id: `notif-${Date.now()}`,
+          title: 'Funding Round Launched',
+          body: `${round.title} for ${startup.name} is now live in the investor marketplace.`,
+          type: 'success',
+          read: false,
+          createdAt: nowIso,
+        },
+        ...prev.notifications,
+      ],
+    }));
+    return round;
+  };
+
+  const submitInvestment = (input: InvestInput): InvestmentModel | null => {
+    if (!currentUser) return null;
+    const round = state.rounds.find((r) => r.id === input.roundId);
+    if (!round) return null;
+    const nowIso = new Date().toISOString();
+    const isInstant = input.paymentMethod === 'stripe_card';
+    const nextRaised = isInstant ? round.raisedAmount + input.amount : round.raisedAmount;
+    const txHash = isInstant ? generateSepoliaTxHash(input.roundId) : undefined;
+    const pct = isInstant ? calculateOwnershipPercent(input.amount, Math.max(nextRaised, 1)) : undefined;
+    const bps = isInstant ? calculateOwnershipBasisPoints(input.amount, Math.max(nextRaised, 1)) : undefined;
+
+    const inv: InvestmentModel = {
+      id: `inv-${Date.now()}`,
+      investorId: currentUser.uid,
+      investorName: currentUser.displayName,
+      startupId: round.startupId,
+      startupName: round.startupName,
+      roundId: round.id,
+      roundTitle: round.title,
+      amount: input.amount,
+      status: isInstant ? 'confirmed' : 'pending',
+      paymentMethod: input.paymentMethod,
+      paymentReference: input.paymentReference,
+      paymentStatus: isInstant ? 'approved' : 'under_review',
+      escrowStatus: isInstant ? 'held' : 'pending',
+      blockchainTxHash: txHash,
+      ownershipPercent: pct,
+      ownershipBasisPoints: bps,
+      distributionStatus: 'pending',
+      createdAt: nowIso,
+    };
+
+    setState((prev) => ({
+      ...prev,
+      investments: [inv, ...prev.investments],
+      rounds: isInstant
+        ? prev.rounds.map((r) =>
+            r.id === round.id
+              ? {
+                  ...r,
+                  raisedAmount: r.raisedAmount + input.amount,
+                  investorCount: r.investorCount + 1,
+                  status: r.raisedAmount + input.amount >= r.targetAmount ? 'funded' : r.status,
+                }
+              : r,
+          )
+        : prev.rounds,
+      notifications: [
+        {
+          id: `notif-${Date.now()}`,
+          title: isInstant ? 'Investment Confirmed & Recorded On-Chain' : 'Escrow Payment Submitted',
+          body: isInstant
+            ? `Your $${input.amount.toLocaleString()} investment in ${round.startupName} is confirmed on Sepolia.`
+            : `Your $${input.amount.toLocaleString()} manual transfer (${input.paymentReference}) is pending admin verification.`,
+          type: isInstant ? 'success' : 'info',
+          read: false,
+          createdAt: nowIso,
+        },
+        ...prev.notifications,
+      ],
+    }));
+
+    return inv;
+  };
+
+  const reviewPaymentSubmission = (investmentId: string, approve: boolean) => {
+    const inv = state.investments.find((i) => i.id === investmentId);
+    if (!inv) return;
+    const round = state.rounds.find((r) => r.id === inv.roundId);
+    const nowIso = new Date().toISOString();
+
+    if (!approve) {
+      setState((prev) => ({
+        ...prev,
+        investments: prev.investments.map((i) =>
+          i.id === investmentId
+            ? { ...i, status: 'failed', paymentStatus: 'rejected', escrowStatus: 'refunded' }
+            : i,
+        ),
+        notifications: [
+          {
+            id: `notif-${Date.now()}`,
+            title: 'Payment Submission Rejected',
+            body: `Manual transfer ${inv.paymentReference} for ${inv.startupName} was declined.`,
+            type: 'warning',
+            read: false,
+            createdAt: nowIso,
+          },
+          ...prev.notifications,
+        ],
+      }));
+      return;
+    }
+
+    const updatedRaised = (round?.raisedAmount ?? 0) + inv.amount;
+    const txHash = generateSepoliaTxHash(inv.id);
+    const pct = calculateOwnershipPercent(inv.amount, Math.max(updatedRaised, 1));
+    const bps = calculateOwnershipBasisPoints(inv.amount, Math.max(updatedRaised, 1));
+
+    setState((prev) => ({
+      ...prev,
+      investments: prev.investments.map((i) =>
+        i.id === investmentId
+          ? {
+              ...i,
+              status: 'confirmed',
+              paymentStatus: 'approved',
+              escrowStatus: 'held',
+              blockchainTxHash: txHash,
+              ownershipPercent: Number(pct.toFixed(2)),
+              ownershipBasisPoints: bps,
+            }
+          : i,
+      ),
+      rounds: prev.rounds.map((r) =>
+        r.id === inv.roundId
+          ? {
+              ...r,
+              raisedAmount: r.raisedAmount + inv.amount,
+              investorCount: r.investorCount + 1,
+              status: r.raisedAmount + inv.amount >= r.targetAmount ? 'funded' : r.status,
+            }
+          : r,
+      ),
+      notifications: [
+        {
+          id: `notif-${Date.now()}`,
+          title: 'Payment Verified & Minted On-Chain',
+          body: `${inv.investorName}'s $${inv.amount.toLocaleString()} investment in ${inv.startupName} was recorded on Sepolia.`,
+          type: 'success',
+          read: false,
+          createdAt: nowIso,
+        },
+        ...prev.notifications,
+      ],
+    }));
+  };
+
+  const reviewUserVerification = (
+    userId: string,
+    approve: boolean,
+    rejectionReason?: string,
+  ) => {
+    setState((prev) => ({
+      ...prev,
+      users: prev.users.map((u) =>
+        u.uid === userId
+          ? {
+              ...u,
+              isVerified: approve,
+              verificationStatus: approve ? 'verified' : 'rejected',
+              verificationRejectionReason: approve ? undefined : rejectionReason || 'Document illegible',
+            }
+          : u,
+      ),
+    }));
+  };
+
+  const initiateProfitDistribution = (roundId: string, profitPoolUsd: number) => {
+    const round = state.rounds.find((r) => r.id === roundId);
+    if (!round || profitPoolUsd <= 0) return false;
+    const roundInvs = state.investments.filter((i) => i.roundId === roundId);
+    const preview = calculateProfitDistribution(roundInvs, round.raisedAmount, profitPoolUsd);
+    if (preview.allocations.length === 0) return false;
+
+    const allocMap = new Map(preview.allocations.map((a) => [a.investmentId, a]));
+    const nowIso = new Date().toISOString();
+    const userMap = new Map(state.users.map((u) => [u.uid, u]));
+    const investorNotifs: NotificationModel[] = preview.allocations.map((a, idx) => {
+      const invUser = userMap.get(a.investorId);
+      return {
+        id: `notif-${Date.now()}-${idx}`,
+        title: `Profit Available — ${round.startupName}`,
+        body: `You earned $${a.profitAmountUsd.toLocaleString()} (${a.ownershipPercent.toFixed(2)}% stake).${invUser?.email ? ` Email sent to ${invUser.email}.` : ''} Add your account credentials to request withdrawal.`,
+        type: 'success',
+        read: false,
+        recipientId: a.investorId,
+        recipientEmail: invUser?.email,
+        emailSent: Boolean(invUser?.email),
+        startupId: round.startupId,
+        investmentId: a.investmentId,
+        createdAt: nowIso,
+      };
+    });
+
+    setState((prev) => ({
+      ...prev,
+      investments: prev.investments.map((inv) => {
+        const alloc = allocMap.get(inv.id);
+        if (!alloc) return inv;
+        return {
+          ...inv,
+          distributionStatus: 'profit_available',
+          profitAmountUsd: alloc.profitAmountUsd,
+          profitDeclaredAt: nowIso,
+          profitAlertDismissed: false,
+          ownershipPercent: Number(alloc.ownershipPercent.toFixed(2)),
+          ownershipBasisPoints: alloc.ownershipBasisPoints,
+        };
+      }),
+      rounds: prev.rounds.map((r) =>
+        r.id === roundId
+          ? {
+              ...r,
+              totalDistributedUsd: r.totalDistributedUsd + profitPoolUsd,
+              distributionCount: r.distributionCount + 1,
+              lastDistributionAt: nowIso,
+            }
+          : r,
+      ),
+      notifications: [...investorNotifs, ...prev.notifications],
+    }));
+
+    return true;
+  };
+
+  const releaseStartupProfits = (
+    startupId: string,
+    profitPoolUsd: number,
+    roundId?: string,
+  ): { ok: boolean; notifiedCount: number; emails: string[] } => {
+    const startup = state.startups.find((s) => s.id === startupId);
+    if (!startup || profitPoolUsd <= 0) {
+      return { ok: false, notifiedCount: 0, emails: [] };
+    }
+
+    const matchingRounds = state.rounds.filter(
+      (r) => r.startupId === startupId && (!roundId || r.id === roundId),
+    );
+    const totalRoundRaised = matchingRounds.reduce((sum, r) => sum + r.raisedAmount, 0);
+    const candidateInvs = state.investments.filter(
+      (i) => i.startupId === startupId && (!roundId || i.roundId === roundId),
+    );
+
+    const preview = calculateProfitDistribution(candidateInvs, totalRoundRaised, profitPoolUsd);
+    if (preview.allocations.length === 0) {
+      return { ok: false, notifiedCount: 0, emails: [] };
+    }
+
+    const allocMap = new Map(preview.allocations.map((a) => [a.investmentId, a]));
+    const nowIso = new Date().toISOString();
+    const userMap = new Map(state.users.map((u) => [u.uid, u]));
+    const emails: string[] = [];
+
+    const investorNotifs: NotificationModel[] = preview.allocations.map((a, idx) => {
+      const invUser = userMap.get(a.investorId);
+      if (invUser?.email && !emails.includes(invUser.email)) {
+        emails.push(invUser.email);
+      }
+      return {
+        id: `notif-${Date.now()}-${idx}`,
+        title: `Profit Available — ${startup.name}`,
+        body: `${startup.name} released profits! Your share is $${a.profitAmountUsd.toLocaleString()} (${a.ownershipPercent.toFixed(2)}% stake).${invUser?.email ? ` Notification email dispatched to ${invUser.email}.` : ''} Add your account credentials on your dashboard to request withdrawal.`,
+        type: 'success',
+        read: false,
+        recipientId: a.investorId,
+        recipientEmail: invUser?.email,
+        emailSent: true,
+        startupId: startup.id,
+        investmentId: a.investmentId,
+        createdAt: nowIso,
+      };
+    });
+
+    const affectedRoundIds = new Set(
+      candidateInvs.filter((i) => allocMap.has(i.id)).map((i) => i.roundId),
+    );
+
+    setState((prev) => ({
+      ...prev,
+      startups: prev.startups.map((s) =>
+        s.id === startupId
+          ? {
+              ...s,
+              availableProfitPoolUsd: 0,
+              updatedAt: nowIso,
+            }
+          : s,
+      ),
+      investments: prev.investments.map((inv) => {
+        const alloc = allocMap.get(inv.id);
+        if (!alloc) return inv;
+        return {
+          ...inv,
+          distributionStatus: 'profit_available',
+          profitAmountUsd: alloc.profitAmountUsd,
+          profitDeclaredAt: nowIso,
+          profitAlertDismissed: false,
+          ownershipPercent: Number(alloc.ownershipPercent.toFixed(2)),
+          ownershipBasisPoints: alloc.ownershipBasisPoints,
+        };
+      }),
+      rounds: prev.rounds.map((r) => {
+        if (!affectedRoundIds.has(r.id)) return r;
+        const roundShare = preview.allocations
+          .filter((a) => candidateInvs.find((i) => i.id === a.investmentId)?.roundId === r.id)
+          .reduce((sum, a) => sum + a.profitAmountUsd, 0);
+        return {
+          ...r,
+          totalDistributedUsd: r.totalDistributedUsd + Math.round(roundShare * 100) / 100,
+          distributionCount: r.distributionCount + 1,
+          lastDistributionAt: nowIso,
+        };
+      }),
+      notifications: [...investorNotifs, ...prev.notifications],
+    }));
+
+    return { ok: true, notifiedCount: preview.allocations.length, emails };
+  };
+
+  const submitProfitClaim = (
+    investmentId: string,
+    payoutDetails: { method: string; accountTitle: string; accountNumber: string; bankName?: string },
+  ) => {
+    const target = state.investments.find((i) => i.id === investmentId);
+    const nowIso = new Date().toISOString();
+    setState((prev) => ({
+      ...prev,
+      investments: prev.investments.map((inv) =>
+        inv.id === investmentId
+          ? {
+              ...inv,
+              distributionStatus: 'claim_requested',
+              withdrawalRequestedAt: nowIso,
+              profitAlertDismissed: true,
+              investorPayoutDetails: payoutDetails,
+            }
+          : inv,
+      ),
+      notifications: target
+        ? [
+            {
+              id: `notif-${Date.now()}-adm`,
+              title: `Withdrawal Request — ${target.startupName}`,
+              body: `${target.investorName} requested withdrawal of $${(target.profitAmountUsd ?? 0).toLocaleString()} via ${payoutDetails.method} (${payoutDetails.accountTitle}). Verify credentials and release profit.`,
+              type: 'info',
+              read: false,
+              recipientRole: 'admin',
+              startupId: target.startupId,
+              investmentId: target.id,
+              createdAt: nowIso,
+            },
+            ...prev.notifications,
+          ]
+        : prev.notifications,
+    }));
+  };
+
+  const dismissProfitPopup = (investmentId: string) => {
+    setState((prev) => ({
+      ...prev,
+      investments: prev.investments.map((inv) =>
+        inv.id === investmentId ? { ...inv, profitAlertDismissed: true } : inv,
+      ),
+    }));
+  };
+
+  const completeProfitPayout = (investmentId: string, payoutReference: string) => {
+    const target = state.investments.find((i) => i.id === investmentId);
+    const invUser = target ? state.users.find((u) => u.uid === target.investorId) : undefined;
+    const nowIso = new Date().toISOString();
+    const txHash = generateSepoliaTxHash(`dist-${investmentId}`);
+    setState((prev) => ({
+      ...prev,
+      investments: prev.investments.map((inv) =>
+        inv.id === investmentId
+          ? {
+              ...inv,
+              distributionStatus: 'released',
+              distributionPayoutMethod: inv.investorPayoutDetails?.method ?? 'Bank Transfer',
+              distributionPayoutReference: payoutReference,
+              distributionTxHash: txHash,
+              distributionRecordedAt: nowIso,
+            }
+          : inv,
+      ),
+      rounds: target
+        ? prev.rounds.map((r) =>
+            r.id === target.roundId ? { ...r, settlementStatus: 'released' } : r,
+          )
+        : prev.rounds,
+      notifications: target
+        ? [
+            {
+              id: `notif-${Date.now()}-rel`,
+              title: `Profit Withdrawal Released — ${target.startupName}`,
+              body: `Your withdrawal request of $${(target.profitAmountUsd ?? 0).toLocaleString()} has been verified and released (Ref: ${payoutReference}).${invUser?.email ? ` Confirmation email sent to ${invUser.email}.` : ''}`,
+              type: 'success',
+              read: false,
+              recipientId: target.investorId,
+              recipientEmail: invUser?.email,
+              emailSent: Boolean(invUser?.email),
+              startupId: target.startupId,
+              investmentId: target.id,
+              createdAt: nowIso,
+            },
+            ...prev.notifications,
+          ]
+        : prev.notifications,
+    }));
+  };
+
+  const createSupportTicket = (subject: string, message: string) => {
+    if (!currentUser) return;
+    const ticket: SupportTicketModel = {
+      id: `ticket-${Date.now()}`,
+      userId: currentUser.uid,
+      userName: currentUser.displayName,
+      userEmail: currentUser.email,
+      subject,
+      message,
+      status: 'open',
+      createdAt: new Date().toISOString(),
+    };
+    setState((prev) => ({
+      ...prev,
+      tickets: [ticket, ...prev.tickets],
+    }));
+  };
+
+  const respondToTicket = (ticketId: string, response: string) => {
+    setState((prev) => ({
+      ...prev,
+      tickets: prev.tickets.map((t) =>
+        t.id === ticketId ? { ...t, status: 'responded', adminResponse: response } : t,
+      ),
+    }));
+  };
+
+  const isNotifVisibleToCurrentUser = (n: NotificationModel) => {
+    if (!currentUser) return false;
+    if (!n.recipientId && !n.recipientRole) return true;
+    if (n.recipientId && n.recipientId === currentUser.uid) return true;
+    if (n.recipientRole && n.recipientRole === currentUser.role) return true;
+    return false;
+  };
+
+  const visibleNotifications = state.notifications.filter(isNotifVisibleToCurrentUser);
+
+  const markNotificationsRead = () => {
+    setState((prev) => ({
+      ...prev,
+      notifications: prev.notifications.map((n) =>
+        isNotifVisibleToCurrentUser(n) ? { ...n, read: true } : n,
+      ),
+    }));
+  };
+
+  const broadcastNotification = (title: string, body: string) => {
+    setState((prev) => ({
+      ...prev,
+      notifications: [
+        {
+          id: `notif-${Date.now()}`,
+          title,
+          body,
+          type: 'info',
+          read: false,
+          createdAt: new Date().toISOString(),
+        },
+        ...prev.notifications,
+      ],
+    }));
+  };
+
+  const resetDemoData = () => {
+    localStorage.removeItem(STORAGE_KEY);
+    setState({
+      users: DEMO_USERS,
+      currentUserId: currentUser?.uid ?? null,
+      startups: DEMO_STARTUPS,
+      rounds: DEMO_ROUNDS,
+      investments: DEMO_INVESTMENTS,
+      tickets: DEMO_TICKETS,
+      notifications: DEMO_NOTIFICATIONS,
+    });
+  };
+
+  const unreadNotificationsCount = visibleNotifications.filter((n) => !n.read).length;
+
+  return (
+    <AppContext.Provider
+      value={{
+        users: state.users,
+        currentUser,
+        startups: state.startups,
+        rounds: state.rounds,
+        investments: state.investments,
+        tickets: state.tickets,
+        notifications: visibleNotifications,
+        unreadNotificationsCount,
+        loginWithEmail,
+        loginAsRole,
+        loginWithGoogle,
+        registerUser,
+        verifyEmailCode,
+        resendVerificationCode,
+        logout,
+        updateProfile,
+        submitKycVerification,
+        createStartup,
+        moderateStartup,
+        createFundingRound,
+        submitInvestment,
+        reviewPaymentSubmission,
+        reviewUserVerification,
+        initiateProfitDistribution,
+        releaseStartupProfits,
+        submitProfitClaim,
+        dismissProfitPopup,
+        completeProfitPayout,
+        createSupportTicket,
+        respondToTicket,
+        markNotificationsRead,
+        broadcastNotification,
+        resetDemoData,
+      }}
+    >
+      {children}
+    </AppContext.Provider>
+  );
+}
+
+export function useApp() {
+  const ctx = useContext(AppContext);
+  if (!ctx) throw new Error('useApp must be used inside AppProvider');
+  return ctx;
+}

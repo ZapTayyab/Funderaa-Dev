@@ -1,0 +1,256 @@
+@import "tailwindcss";
+
+@layer base {
+  body {
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  }
+
+  .font-mono-num {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@keyframes pulseSlow {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.45;
+  }
+  50% {
+    transform: scale(1.38);
+    opacity: 0;
+  }
+}
+
+.animate-pulse-ring {
+  animation: pulseSlow 2.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.animate-fundli-blink {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: fundliBlink 5.4s ease-in-out infinite;
+}
+
+@keyframes heroPillEnter {
+  0% {
+    transform: translate(-80%, -126%) rotate(-20deg) scale(0.74);
+    opacity: 0;
+  }
+  18% {
+    transform: translate(-46%, -86%) rotate(-14deg) scale(0.95);
+    opacity: 1;
+  }
+  48% {
+    transform: translate(48%, -36%) rotate(12deg) scale(1);
+    opacity: 1;
+  }
+  76% {
+    transform: translate(168%, 20%) rotate(-11deg) scale(0.92);
+    opacity: 0.94;
+  }
+  92%, 100% {
+    transform: translate(222%, 38%) rotate(-18deg) scale(0.62);
+    opacity: 0;
+  }
+}
+
+@keyframes heroPillExit {
+  0% {
+    transform: translate(24%, 6%) rotate(-22deg) scale(0.6);
+    opacity: 0;
+  }
+  18% {
+    transform: translate(46%, 12%) rotate(-15deg) scale(0.9);
+    opacity: 0.96;
+  }
+  48% {
+    transform: translate(106%, 76%) rotate(12deg) scale(1);
+    opacity: 1;
+  }
+  78% {
+    transform: translate(212%, 144%) rotate(-12deg) scale(0.94);
+    opacity: 0.92;
+  }
+  94%, 100% {
+    transform: translate(254%, 178%) rotate(-18deg) scale(0.7);
+    opacity: 0;
+  }
+}
+
+.animate-hero-pill-enter {
+  animation: heroPillEnter 5.4s linear infinite;
+  will-change: transform, opacity;
+}
+
+.animate-hero-pill-exit {
+  animation: heroPillExit 5.4s linear infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes fiatCardCycle {
+  0%, 24% {
+    transform: translate3d(0, 0px, 0) rotate(-3.5deg) scale(1.045);
+    opacity: 1;
+    z-index: 30;
+  }
+  33% {
+    transform: translate3d(0, -42px, 0) rotate(-5deg) scale(0.95);
+    opacity: 0;
+    z-index: 15;
+  }
+  34% {
+    transform: translate3d(0, 148px, 0) rotate(0deg) scale(0.94);
+    opacity: 0;
+    z-index: 10;
+  }
+  42%, 58% {
+    transform: translate3d(0, 114px, 0) rotate(0deg) scale(0.985);
+    opacity: 0.72;
+    z-index: 10;
+  }
+  67%, 88% {
+    transform: translate3d(0, 57px, 0) rotate(0deg) scale(1);
+    opacity: 1;
+    z-index: 20;
+  }
+  96%, 100% {
+    transform: translate3d(0, 0px, 0) rotate(-3.5deg) scale(1.045);
+    opacity: 1;
+    z-index: 30;
+  }
+}
+
+@keyframes cryptoTierWave {
+  0%, 62%, 100% {
+    transform: translate3d(0, 0px, 0) scale(1);
+  }
+  20%, 36% {
+    transform: translate3d(0, -4px, 0) scale(1.04);
+  }
+}
+
+@keyframes paymentSlideHighlight {
+  0%, 24% {
+    transform: translate3d(-18px, -2px, 0) scale(1.035);
+    opacity: 1;
+    z-index: 20;
+  }
+  34%, 88% {
+    transform: translate3d(8px, 0px, 0) scale(0.985);
+    opacity: 0.86;
+    z-index: 10;
+  }
+  96%, 100% {
+    transform: translate3d(-18px, -2px, 0) scale(1.035);
+    opacity: 1;
+    z-index: 20;
+  }
+}
+
+@keyframes scenarioMarquee {
+  0%, 12% {
+    transform: translate3d(0%, 0, 0);
+  }
+  20%, 32% {
+    transform: translate3d(-10%, 0, 0);
+  }
+  40%, 52% {
+    transform: translate3d(-20%, 0, 0);
+  }
+  60%, 72% {
+    transform: translate3d(-30%, 0, 0);
+  }
+  80%, 92% {
+    transform: translate3d(-40%, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes fundliBlink {
+  0%, 44%, 48%, 92%, 96%, 100% {
+    transform: scaleY(1);
+  }
+  46%, 94% {
+    transform: scaleY(0.08);
+  }
+}
+
+@keyframes authFloatGentle {
+  0%, 100% {
+    transform: translate3d(0, 0px, 0);
+  }
+  50% {
+    transform: translate3d(0, -10px, 0);
+  }
+}
+
+@keyframes liquidWaveBack {
+  from {
+    background-position-x: 0px;
+  }
+  to {
+    background-position-x: 420px;
+  }
+}
+
+@keyframes liquidWaveFront {
+  from {
+    background-position-x: 340px;
+  }
+  to {
+    background-position-x: 0px;
+  }
+}
+
+.animate-fiat-cycle {
+  animation: fiatCardCycle 9s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  will-change: transform, opacity;
+}
+
+.animate-crypto-wave {
+  animation: cryptoTierWave 6s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  will-change: transform;
+}
+
+.animate-payment-highlight {
+  animation: paymentSlideHighlight 9s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  will-change: transform, opacity;
+}
+
+.animate-scenario-marquee {
+  animation: scenarioMarquee 22s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+  will-change: transform;
+}
+
+.animate-auth-float {
+  animation: authFloatGentle 7.5s ease-in-out infinite;
+  will-change: transform;
+}
+
+.animate-liquid-wave-back {
+  animation: liquidWaveBack 5.6s linear infinite;
+  will-change: background-position;
+}
+
+.animate-liquid-wave-front {
+  animation: liquidWaveFront 4.1s linear infinite;
+  will-change: background-position;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-hero-pill-enter,
+  .animate-hero-pill-exit,
+  .animate-fiat-cycle,
+  .animate-crypto-wave,
+  .animate-payment-highlight,
+  .animate-scenario-marquee,
+  .animate-auth-float,
+  .animate-liquid-wave-back,
+  .animate-liquid-wave-front {
+    animation-play-state: paused;
+  }
+}
+
