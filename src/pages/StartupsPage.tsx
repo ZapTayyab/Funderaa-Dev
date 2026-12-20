@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
   Building2,
@@ -8,8 +8,10 @@ import {
   Globe,
   Loader2,
   MapPin,
+  Rocket,
   Search,
   ShieldCheck,
+  StopCircle,
   Users,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
@@ -23,11 +25,22 @@ import {
 } from '../utils/calculators';
 import type { FundingRoundModel } from '../types/funderaa';
 import { TxHashBadge } from '../components/TxHashBadge';
+import { LaunchRoundModal } from '../components/LaunchRoundModal';
+import { StartupCard } from '../components/StartupCard';
 
 export const StartupsPage: React.FC = () => {
   const { startupId } = useParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { currentUser, startups, rounds, investments, submitInvestment } = useApp();
+  const {
+    currentUser,
+    startups,
+    rounds,
+    investments,
+    submitInvestment,
+    createFundingRound,
+    closeFundingRound,
+  } = useApp();
 
   const [query, setQuery] = useState('');
   const [industryFilter, setIndustryFilter] = useState('All');
@@ -42,6 +55,27 @@ export const StartupsPage: React.FC = () => {
   const [checkoutLoading, setCheckoutLoading] = useState(false);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [investSuccessMsg, setInvestSuccessMsg] = useState<string | null>(null);
+
+  // Founder / Admin Round Controls State
+  const [launchModalOpen, setLaunchModalOpen] = useState(false);
+  const [confirmCloseRoundId, setConfirmCloseRoundId] = useState<string | null>(null);
+
+  // Open Invest modal automatically when arriving via ?invest=<roundId>
+  const investParam = searchParams.get('invest');
+  useEffect(() => {
+    if (!startupId || !investParam) return;
+    const match = rounds.find(
+      (r) => r.id === investParam && r.startupId === startupId && isRoundOpen(r),
+    );
+    if (match) {
+      setSelectedRound(match);
+      setAmountInput(String(match.minInvestment * 2));
+      setCheckoutError(null);
+      const next = new URLSearchParams(searchParams);
+      next.delete('invest');
+      setSearchParams(next, { replace: true });
+    }
+  }, [startupId, investParam, rounds, searchParams, setSearchParams]);
 
   const approvedStartups = startups.filter((s) => s.status === 'approved');
   const industries = ['All', ...Array.from(new Set(approvedStartups.map((s) => s.industry)))];
@@ -65,6 +99,18 @@ export const StartupsPage: React.FC = () => {
     }
 
     const startupRounds = rounds.filter((r) => r.startupId === startup.id);
+    const liveRound = startupRounds.find(isRoundOpen) ?? null;
+    const canManageRounds =
+      Boolean(currentUser) &&
+      (currentUser!.uid === startup.founderId || currentUser!.role === 'admin');
+    const canLaunchRound =
+      Boolean(currentUser) &&
+      startup.status === 'approved' &&
+      !liveRound &&
+      (currentUser!.role === 'admin' ||
+        (currentUser!.role === 'entrepreneur' &&
+          currentUser!.isVerified &&
+          currentUser!.uid === startup.founderId));
     const myStartupInvestments = currentUser
       ? investments.filter(
           (inv) =>
@@ -161,7 +207,19 @@ export const StartupsPage: React.FC = () => {
         )}
 
         {/* Startup Hero Card */}
-        <div className="rounded-[20px] border border-[#E2E8F0] bg-white p-6 lg:p-8">
+        <div className="overflow-hidden rounded-[24px] border border-black/[0.06] bg-white shadow-[0_10px_32px_-16px_rgba(15,23,42,0.12)]">
+          {startup.bannerUrl && (
+            <div className="relative aspect-[21/7] max-h-[260px] w-full overflow-hidden bg-[#F1F5F9]">
+              <img
+                src={startup.bannerUrl}
+                alt={`${startup.name} banner`}
+                className="h-full w-full object-cover"
+              />
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-black/10" />
+            </div>
+          )}
+
+          <div className="p-6 lg:p-8">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
               <div className="flex flex-wrap items-center gap-2">
@@ -184,14 +242,26 @@ export const StartupsPage: React.FC = () => {
               </p>
             </div>
 
-            <div className="rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-5 py-4 text-right">
-              <div className="text-[11px] font-bold text-[#64748B] uppercase">Valuation</div>
-              <div className="font-mono-num mt-0.5 text-2xl font-extrabold text-[#0F172A]">
-                {formatCurrency(startup.valuation)}
+            <div className="flex flex-col items-end gap-3">
+              <div className="rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-5 py-4 text-right">
+                <div className="text-[11px] font-bold text-[#64748B] uppercase">Valuation</div>
+                <div className="font-mono-num mt-0.5 text-2xl font-extrabold text-[#0F172A]">
+                  {formatCurrency(startup.valuation)}
+                </div>
+                <div className="mt-1 text-xs font-semibold text-[#1A73E8]">
+                  {startup.equityOffered}% Equity Offered
+                </div>
               </div>
-              <div className="mt-1 text-xs font-semibold text-[#1A73E8]">
-                {startup.equityOffered}% Equity Offered
-              </div>
+              {canLaunchRound && (
+                <button
+                  type="button"
+                  onClick={() => setLaunchModalOpen(true)}
+                  className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-[#1A1A1A] px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-[#2E2E2E]"
+                >
+                  <Rocket className="h-4 w-4" />
+                  Open Funding Round
+                </button>
+              )}
             </div>
           </div>
 
@@ -221,46 +291,75 @@ export const StartupsPage: React.FC = () => {
               </a>
             )}
           </div>
+          </div>
         </div>
 
         {/* Funding Rounds for this Startup */}
         <section className="space-y-4">
-          <h2 className="text-lg font-extrabold text-[#0F172A]">Funding Rounds</h2>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-lg font-extrabold text-[#0F172A]">Funding Rounds</h2>
+            {canLaunchRound && (
+              <button
+                type="button"
+                onClick={() => setLaunchModalOpen(true)}
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[#1A1A1A] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#2E2E2E]"
+              >
+                <Rocket className="h-3.5 w-3.5" />
+                Open Funding Round
+              </button>
+            )}
+          </div>
           {startupRounds.length === 0 ? (
-            <div className="rounded-2xl border border-[#E2E8F0] bg-white p-6 text-sm text-[#64748B]">
-              No funding rounds launched for this startup yet.
+            <div className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-[#E2E8F0] bg-white p-6 text-sm text-[#64748B] sm:flex-row sm:items-center">
+              <span>No funding rounds opened for this startup yet.</span>
+              {canLaunchRound && (
+                <button
+                  type="button"
+                  onClick={() => setLaunchModalOpen(true)}
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#1A1A1A] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#2E2E2E]"
+                >
+                  <Rocket className="h-4 w-4" />
+                  Open Funding Round
+                </button>
+              )}
             </div>
           ) : (
             <div className="grid gap-4 md:grid-cols-2">
               {startupRounds.map((round) => {
                 const pct = calculateRoundProgress(round);
                 const open = isRoundOpen(round);
+                const roundEquity = round.equityOffered ?? startup.equityOffered;
                 return (
                   <div
                     key={round.id}
-                    className="rounded-2xl border border-[#E2E8F0] bg-white p-6 shadow-xs"
+                    className="rounded-2xl border border-white/80 bg-white/90 p-6 shadow-xs backdrop-blur-xl"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <span
                           className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase ${
                             open
-                              ? 'bg-[#E6FBF5] text-[#00A87E]'
+                              ? 'bg-[#EFF6FF] text-[#1D4ED8]'
                               : 'bg-[#F1F5F9] text-[#64748B]'
                           }`}
                         >
-                          {round.status}
+                          {open ? 'Live Round' : round.status}
                         </span>
-                        <h3 className="mt-2 text-base font-bold text-[#0F172A]">{round.title}</h3>
+                        <h3 className="mt-2 text-base font-bold text-[#1A1A1A]">{round.title}</h3>
                       </div>
                       <div className="text-right text-xs text-[#64748B]">
-                        Min: <strong className="text-[#0F172A]">{formatCurrency(round.minInvestment)}</strong>
+                        <div>
+                          Min: <strong className="text-[#1A1A1A]">{formatCurrency(round.minInvestment)}</strong>
+                        </div>
+                        <div className="mt-0.5 text-[11px] font-semibold text-[#3B82F6]">
+                          {roundEquity}% Equity
+                        </div>
                       </div>
                     </div>
 
                     <div className="mt-4">
                       <div className="flex justify-between text-xs font-semibold">
-                        <span className="font-mono-num text-[#0F172A]">
+                        <span className="font-mono-num text-[#1A1A1A]">
                           {formatCurrency(round.raisedAmount)} raised
                         </span>
                         <span className="font-mono-num text-[#64748B]">
@@ -269,27 +368,66 @@ export const StartupsPage: React.FC = () => {
                       </div>
                       <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-[#E2E8F0]">
                         <div
-                          className="h-full rounded-full bg-gradient-to-r from-[#1A73E8] to-[#00C896]"
+                          className="h-full rounded-full bg-gradient-to-r from-[#3B82F6] to-[#00C896]"
                           style={{ width: `${pct}%` }}
                         />
                       </div>
                     </div>
 
-                    <div className="mt-5 flex items-center justify-between">
+                    <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
                       <span className="text-xs text-[#64748B]">
                         {round.investorCount} investors
                       </span>
                       {open && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSelectedRound(round);
-                            setAmountInput(String(round.minInvestment * 2));
-                          }}
-                          className="rounded-[10px] bg-[#1A73E8] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#1557B0]"
-                        >
-                          Invest in Round
-                        </button>
+                        <div className="flex flex-wrap items-center gap-2">
+                          {canManageRounds &&
+                            (confirmCloseRoundId === round.id ? (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    closeFundingRound(round.id);
+                                    setConfirmCloseRoundId(null);
+                                    setInvestSuccessMsg(`Closed "${round.title}".`);
+                                  }}
+                                  className="min-h-[36px] rounded-xl bg-[#DC2626] px-3 py-1.5 text-xs font-bold text-white"
+                                >
+                                  Confirm Close
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmCloseRoundId(null)}
+                                  className="min-h-[36px] rounded-xl border border-[#E2E8F0] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#475569]"
+                                >
+                                  Cancel
+                                </button>
+                              </>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => setConfirmCloseRoundId(round.id)}
+                                className="inline-flex min-h-[36px] items-center gap-1 rounded-xl border border-[#EF4444]/30 bg-[#FEF2F2] px-3 py-1.5 text-xs font-bold text-[#DC2626] transition hover:bg-[#FEE2E2]"
+                              >
+                                <StopCircle className="h-3.5 w-3.5" />
+                                Close Round
+                              </button>
+                            ))}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedRound(round);
+                              setAmountInput(String(round.minInvestment * 2));
+                              setCheckoutError(null);
+                            }}
+                            className={`min-h-[36px] rounded-xl px-4 py-1.5 text-xs font-semibold transition ${
+                              canManageRounds
+                                ? 'border border-[#BFDBFE] bg-[#EFF6FF] text-[#1D4ED8] hover:bg-[#DBEAFE]'
+                                : 'bg-[#1A1A1A] text-white hover:bg-[#2E2E2E]'
+                            }`}
+                          >
+                            {canManageRounds ? 'Preview Investor View' : 'Invest Now'}
+                          </button>
+                        </div>
                       )}
                     </div>
                   </div>
@@ -371,8 +509,8 @@ export const StartupsPage: React.FC = () => {
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                   {[
                     { id: 'safepay', label: 'Safepay Sandbox' },
-                    { id: 'manual_bank', label: 'Bank Proof' },
-                    { id: 'easypaisa', label: 'EasyPaisa' },
+                    { id: 'manual_bank', label: 'Manual Escrow (Bank)' },
+                    { id: 'easypaisa', label: 'Manual Escrow (EasyPaisa)' },
                   ].map((m) => (
                     <button
                       key={m.id}
@@ -457,6 +595,20 @@ export const StartupsPage: React.FC = () => {
             </form>
           </div>
         )}
+
+        <LaunchRoundModal
+          open={launchModalOpen}
+          startups={[startup]}
+          initialStartupId={startup.id}
+          lockStartup
+          onClose={() => setLaunchModalOpen(false)}
+          onSubmit={(input) => {
+            const created = createFundingRound(input);
+            if (created) {
+              setInvestSuccessMsg(`Funding round "${created.title}" is now live.`);
+            }
+          }}
+        />
       </div>
     );
   }
@@ -513,57 +665,27 @@ export const StartupsPage: React.FC = () => {
         ))}
       </div>
 
-      <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
         {filtered.map((startup) => {
           const activeRound = rounds.find((r) => r.startupId === startup.id && isRoundOpen(r));
           return (
-            <div
+            <StartupCard
               key={startup.id}
+              startup={startup}
+              activeRound={activeRound}
               onClick={() => navigate(`/startups/${startup.id}`)}
-              className="flex cursor-pointer flex-col justify-between rounded-[20px] border border-[#E2E8F0] bg-white p-6 shadow-xs transition hover:-translate-y-0.5 hover:border-[#1A73E8]/50 hover:shadow-md"
-            >
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="rounded-md bg-[#E8F0FE] px-2.5 py-1 text-[11px] font-bold text-[#1A73E8]">
-                    {startup.startupNumber}
-                  </span>
-                  <span className="text-[11px] font-semibold text-[#64748B]">
-                    {startup.currentStage}
-                  </span>
-                </div>
-                <h3 className="mt-3 text-lg font-extrabold text-[#0F172A]">{startup.name}</h3>
-                <p className="mt-1.5 line-clamp-3 text-xs leading-relaxed text-[#64748B]">
-                  {startup.description}
-                </p>
-              </div>
-
-              <div className="mt-5 border-t border-[#E2E8F0] pt-4">
-                {activeRound ? (
-                  <div>
-                    <div className="flex justify-between text-[11px] font-semibold">
-                      <span className="text-[#00A87E]">Live Round</span>
-                      <span className="font-mono-num text-[#0F172A]">
-                        {formatCurrency(activeRound.raisedAmount)} /{' '}
-                        {formatCurrency(activeRound.targetAmount)}
-                      </span>
-                    </div>
-                    <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#F1F5F9]">
-                      <div
-                        className="h-full rounded-full bg-[#00C896]"
-                        style={{ width: `${calculateRoundProgress(activeRound)}%` }}
-                      />
-                    </div>
-                  </div>
-                ) : (
-                  <div className="flex items-center justify-between text-xs text-[#64748B]">
-                    <span>Valuation</span>
-                    <span className="font-mono-num font-bold text-[#0F172A]">
-                      {formatCurrency(startup.valuation)}
-                    </span>
-                  </div>
-                )}
-              </div>
-            </div>
+              action={
+                activeRound ? (
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/startups/${startup.id}?invest=${activeRound.id}`)}
+                    className="inline-flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-xl bg-[#1A1A1A] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#2E2E2E]"
+                  >
+                    Invest Now
+                  </button>
+                ) : undefined
+              }
+            />
           );
         })}
       </div>

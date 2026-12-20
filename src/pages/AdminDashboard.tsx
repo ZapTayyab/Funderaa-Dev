@@ -1,27 +1,45 @@
 import React, { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
+  Archive,
   BellRing,
   Building2,
+  Check,
   CheckCircle2,
+  ClipboardCheck,
   Coins,
   CreditCard,
+  ExternalLink,
+  Eye,
   Mail,
   Megaphone,
   MessageSquare,
+  PauseCircle,
+  PlayCircle,
+  Rocket,
+  Send,
   ShieldAlert,
   ShieldCheck,
+  StopCircle,
+  Trash2,
   UserCheck,
+  Users,
+  X,
   XCircle,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import {
   calculateProfitDistribution,
+  calculateRoundProgress,
   formatCurrency,
   isApprovedInvestment,
+  isRoundOpen,
 } from '../utils/calculators';
 import { TxHashBadge } from '../components/TxHashBadge';
+import { LaunchRoundModal } from '../components/LaunchRoundModal';
 
 export const AdminDashboard: React.FC = () => {
+  const navigate = useNavigate();
   const {
     startups,
     rounds,
@@ -29,6 +47,9 @@ export const AdminDashboard: React.FC = () => {
     users,
     tickets,
     moderateStartup,
+    deleteStartup,
+    createFundingRound,
+    closeFundingRound,
     reviewPaymentSubmission,
     reviewUserVerification,
     releaseStartupProfits,
@@ -42,9 +63,28 @@ export const AdminDashboard: React.FC = () => {
   const [ticketReplies, setTicketReplies] = useState<Record<string, string>>({});
   const [payoutRefs, setPayoutRefs] = useState<Record<string, string>>({});
 
+  // Row inline confirmation & status notice
+  const [confirmRemoveId, setConfirmRemoveId] = useState<string | null>(null);
+  const [manageNotice, setManageNotice] = useState<string | null>(null);
+
+  // Open Funding Round Modal state
+  const [roundModalOpen, setRoundModalOpen] = useState(false);
+  const [roundStartupId, setRoundStartupId] = useState<string | undefined>(undefined);
+  const [roundStartupLocked, setRoundStartupLocked] = useState(false);
+
   // Profit Distributions Control state
   const approvedStartups = useMemo(
     () => startups.filter((s) => s.status === 'approved'),
+    [startups],
+  );
+  const managedStartups = useMemo(
+    () =>
+      startups.filter(
+        (s) =>
+          s.status === 'approved' ||
+          s.status === 'suspended' ||
+          s.status === 'archived',
+      ),
     [startups],
   );
   const defaultStartup = useMemo(
@@ -129,48 +169,373 @@ export const AdminDashboard: React.FC = () => {
     setBroadcastBody('');
   };
 
+  const scrollToSection = (id: string) => {
+    const el = document.getElementById(id);
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const openLaunchRoundModal = (startupId?: string, lock = false) => {
+    setRoundStartupId(startupId ?? approvedStartups[0]?.id);
+    setRoundStartupLocked(lock);
+    setRoundModalOpen(true);
+  };
+
   return (
     <div className="space-y-7">
-      <div>
-        <h1 className="text-2xl font-extrabold tracking-tight text-[#0F172A]">
-          Admin Oversight &amp; Moderation
-        </h1>
-        <p className="mt-1 text-sm text-[#64748B]">
-          Review pending startups, clear manual escrow payments, approve KYC documents, and
-          execute profit payouts.
-        </p>
+      <div className="flex flex-col justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-extrabold tracking-tight text-[#1A1A1A]">
+            Admin Oversight &amp; Moderation
+          </h1>
+          <p className="mt-1 text-sm text-[#64748B]">
+            Review pending startups, govern active rounds, clear escrow payments, manage users &amp;
+            KYC, and execute profit payouts.
+          </p>
+        </div>
+
+        {/* Clear Top Quick Actions Strip */}
+        <div className="flex flex-wrap items-center gap-2.5 rounded-2xl border border-white/80 bg-white/85 p-3 shadow-xs backdrop-blur-xl">
+          <span className="px-2 text-[11px] font-bold tracking-wider text-[#64748B] uppercase">
+            Quick Actions
+          </span>
+          <button
+            type="button"
+            disabled={approvedStartups.length === 0}
+            onClick={() => openLaunchRoundModal()}
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[#1A1A1A] px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-[#2E2E2E] disabled:opacity-45"
+          >
+            <Rocket className="h-3.5 w-3.5" />
+            Open Funding Round
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate('/admin/approvals')}
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-3.5 py-2 text-xs font-semibold text-[#B45309] transition hover:bg-[#FEF3C7]"
+          >
+            <ClipboardCheck className="h-3.5 w-3.5" />
+            Startup Approvals
+            {pendingStartups.length > 0 && (
+              <span className="font-mono-num rounded-full bg-[#D97706] px-1.5 py-0.5 text-[10px] font-bold text-white">
+                {pendingStartups.length}
+              </span>
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={() => scrollToSection('payments-queue')}
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] px-3.5 py-2 text-xs font-semibold text-[#1D4ED8] transition hover:bg-[#DBEAFE]"
+          >
+            <CreditCard className="h-3.5 w-3.5" />
+            Review Payments
+            {pendingPayments.length > 0 && (
+              <span className="font-mono-num rounded-full bg-[#2563EB] px-1.5 py-0.5 text-[10px] font-bold text-white">
+                {pendingPayments.length}
+              </span>
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={() => scrollToSection('users-directory')}
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-purple-200 bg-purple-50 px-3.5 py-2 text-xs font-semibold text-purple-700 transition hover:bg-purple-100"
+          >
+            <Users className="h-3.5 w-3.5" />
+            Manage Users
+            {pendingVerifications.length > 0 && (
+              <span className="font-mono-num rounded-full bg-purple-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                {pendingVerifications.length}
+              </span>
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate('/blockchain-explorer')}
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-white px-3.5 py-2 text-xs font-semibold text-[#1A1A1A] transition hover:border-[#1A1A1A]/30 hover:bg-[#F8FAFC]"
+          >
+            <ExternalLink className="h-3.5 w-3.5" />
+            View Blockchain Explorer
+          </button>
+        </div>
       </div>
 
       {/* Platform Metrics Grid */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5">
+        <div className="rounded-2xl border border-white/80 bg-white/85 p-5 shadow-xs backdrop-blur-xl">
           <div className="text-xs font-semibold text-[#64748B]">Cleared Volume</div>
-          <div className="font-mono-num mt-1.5 text-2xl font-extrabold text-[#0F172A]">
+          <div className="font-mono-num mt-1.5 text-2xl font-extrabold text-[#1A1A1A]">
             {formatCurrency(totalVolume)}
           </div>
         </div>
-        <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5">
+        <button
+          type="button"
+          onClick={() => navigate('/admin/approvals')}
+          className="rounded-2xl border border-white/80 bg-white/85 p-5 text-left shadow-xs backdrop-blur-xl transition hover:border-[#D97706]/40 hover:bg-white"
+        >
           <div className="text-xs font-semibold text-[#64748B]">Pending Startups</div>
           <div className="font-mono-num mt-1.5 text-2xl font-extrabold text-[#D97706]">
             {pendingStartups.length}
           </div>
-        </div>
-        <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5">
+        </button>
+        <div className="rounded-2xl border border-white/80 bg-white/85 p-5 shadow-xs backdrop-blur-xl">
           <div className="text-xs font-semibold text-[#64748B]">Withdrawal Requests</div>
           <div className="font-mono-num mt-1.5 text-2xl font-extrabold text-[#00A87E]">
             {pendingClaims.length}
           </div>
         </div>
-        <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5">
+        <div className="rounded-2xl border border-white/80 bg-white/85 p-5 shadow-xs backdrop-blur-xl">
           <div className="text-xs font-semibold text-[#64748B]">Payments to Clear</div>
-          <div className="font-mono-num mt-1.5 text-2xl font-extrabold text-[#1A73E8]">
+          <div className="font-mono-num mt-1.5 text-2xl font-extrabold text-[#3B82F6]">
             {pendingPayments.length}
           </div>
         </div>
       </div>
 
+      {/* Approved / Active Startups Management Table */}
+      <section className="rounded-[20px] border border-white/80 bg-white/85 p-6 shadow-xs backdrop-blur-xl">
+        <div className="flex flex-col justify-between gap-2 border-b border-[#E2E8F0]/80 pb-4 sm:flex-row sm:items-center">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#1A1A1A] text-white">
+              <Building2 className="h-5 w-5" />
+            </div>
+            <div>
+              <h2 className="text-base font-extrabold text-[#1A1A1A]">
+                Approved / Active Startups ({managedStartups.length})
+              </h2>
+              <p className="text-xs text-[#64748B]">
+                Manage live rounds, pause or suspend listings, and archive or remove startups.
+              </p>
+            </div>
+          </div>
+          {manageNotice && (
+            <div className="flex items-center gap-2 rounded-xl border border-[#16A34A]/25 bg-[#F0FDF4] px-3 py-1.5 text-xs font-semibold text-[#15803D]">
+              <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+              <span>{manageNotice}</span>
+            </div>
+          )}
+        </div>
+
+        {managedStartups.length === 0 ? (
+          <p className="mt-4 text-xs text-[#64748B]">
+            No approved startups yet. Approve a pending startup below to manage it here.
+          </p>
+        ) : (
+          <div className="mt-4 overflow-x-auto">
+            <table className="w-full min-w-[820px] border-collapse text-left text-xs">
+              <thead>
+                <tr className="border-b border-[#E2E8F0] text-[11px] font-bold tracking-wider text-[#64748B] uppercase">
+                  <th className="py-3 pr-4">Startup</th>
+                  <th className="py-3 pr-4">ID</th>
+                  <th className="py-3 pr-4">Status</th>
+                  <th className="py-3 pr-4">Round Status</th>
+                  <th className="py-3 pr-4">Raised / Target</th>
+                  <th className="py-3 pr-4">Investors</th>
+                  <th className="py-3 text-right">Quick Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E2E8F0]/70">
+                {managedStartups.map((s) => {
+                  const sRounds = rounds.filter((r) => r.startupId === s.id);
+                  const liveRound = sRounds.find(isRoundOpen) ?? null;
+                  const latestRound = liveRound ?? sRounds[0] ?? null;
+                  const confirmedInvs = investments.filter(
+                    (i) => i.startupId === s.id && isApprovedInvestment(i),
+                  );
+                  const uniqueInvestors = new Set(confirmedInvs.map((i) => i.investorId)).size;
+                  const raised = latestRound?.raisedAmount ?? 0;
+                  const target = latestRound?.targetAmount ?? s.targetAmount;
+                  const pct = latestRound ? calculateRoundProgress(latestRound) : 0;
+                  const isConfirmingRemove = confirmRemoveId === s.id;
+
+                  return (
+                    <tr key={s.id} className="transition hover:bg-[#F8FAFC]/80">
+                      <td className="py-3.5 pr-4">
+                        <div className="font-bold text-[#1A1A1A]">{s.name}</div>
+                        <div className="mt-0.5 text-[11px] text-[#64748B]">
+                          {s.industry} • {s.founderName}
+                        </div>
+                      </td>
+                      <td className="py-3.5 pr-4">
+                        <span className="font-mono-num rounded-md bg-[#F1F5F9] px-2 py-0.5 text-[11px] font-bold text-[#334155]">
+                          {s.startupNumber}
+                        </span>
+                      </td>
+                      <td className="py-3.5 pr-4">
+                        <span
+                          className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-bold capitalize ${
+                            s.status === 'approved'
+                              ? 'bg-[#DCFCE7] text-[#15803D]'
+                              : s.status === 'suspended'
+                                ? 'bg-[#FEF3C7] text-[#B45309]'
+                                : 'bg-[#F1F5F9] text-[#64748B]'
+                          }`}
+                        >
+                          {s.status}
+                        </span>
+                      </td>
+                      <td className="py-3.5 pr-4">
+                        {liveRound ? (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-[#EFF6FF] px-2.5 py-0.5 text-[11px] font-bold text-[#1D4ED8]">
+                            Live
+                          </span>
+                        ) : latestRound ? (
+                          <span className="inline-flex rounded-full bg-[#F1F5F9] px-2.5 py-0.5 text-[11px] font-semibold text-[#475569] capitalize">
+                            {latestRound.status}
+                          </span>
+                        ) : (
+                          <span className="text-[11px] text-[#94A3B8]">No Round</span>
+                        )}
+                      </td>
+                      <td className="py-3.5 pr-4">
+                        <div className="font-mono-num font-bold text-[#1A1A1A]">
+                          {formatCurrency(raised)}{' '}
+                          <span className="font-normal text-[#64748B]">
+                            / {formatCurrency(target)}
+                          </span>
+                        </div>
+                        {latestRound && (
+                          <div className="mt-1 h-1.5 w-28 overflow-hidden rounded-full bg-[#E2E8F0]">
+                            <div
+                              className="h-full rounded-full bg-[#3B82F6]"
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                        )}
+                      </td>
+                      <td className="font-mono-num py-3.5 pr-4 font-bold text-[#1A1A1A]">
+                        {uniqueInvestors || latestRound?.investorCount || 0}
+                      </td>
+                      <td className="py-3.5 text-right">
+                        {isConfirmingRemove ? (
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                deleteStartup(s.id, 'archive');
+                                setConfirmRemoveId(null);
+                                setManageNotice(`${s.name} archived and open rounds closed.`);
+                              }}
+                              title="Archive startup"
+                              aria-label="Archive startup"
+                              className="inline-flex items-center justify-center p-1 text-[#475569] transition hover:scale-110 hover:text-[#1E293B]"
+                            >
+                              <Archive className="h-4 w-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                deleteStartup(s.id, 'delete');
+                                setConfirmRemoveId(null);
+                                setManageNotice(`${s.name} permanently deleted.`);
+                              }}
+                              title="Permanently delete startup"
+                              aria-label="Permanently delete startup"
+                              className="inline-flex items-center justify-center p-1 text-[#DC2626] transition hover:scale-110 hover:text-[#991B1B]"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmRemoveId(null)}
+                              title="Cancel"
+                              aria-label="Cancel"
+                              className="inline-flex items-center justify-center p-1 text-[#64748B] transition hover:scale-110 hover:text-[#1A1A1A]"
+                            >
+                              <X className="h-4 w-4" />
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="inline-flex flex-wrap justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => navigate(`/startups/${s.id}`)}
+                              title="View startup"
+                              aria-label="View startup"
+                              className="inline-flex items-center gap-1 rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#1A1A1A] transition hover:border-[#1A1A1A]/30"
+                            >
+                              <Eye className="h-3.5 w-3.5" />
+                              View
+                            </button>
+
+                            {liveRound ? (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  closeFundingRound(liveRound.id);
+                                  setManageNotice(`Closed live round "${liveRound.title}" for ${s.name}.`);
+                                }}
+                                title="Close active funding round"
+                                aria-label="Close active funding round"
+                                className="inline-flex items-center gap-1 rounded-lg border border-[#BFDBFE] bg-[#EFF6FF] px-2.5 py-1 text-[11px] font-semibold text-[#1D4ED8] transition hover:bg-[#DBEAFE]"
+                              >
+                                <StopCircle className="h-3.5 w-3.5" />
+                                Close Round
+                              </button>
+                            ) : s.status === 'approved' ? (
+                              <button
+                                type="button"
+                                onClick={() => openLaunchRoundModal(s.id, true)}
+                                title="Open funding round"
+                                aria-label="Open funding round"
+                                className="inline-flex items-center gap-1 rounded-lg bg-[#1A1A1A] px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-[#2E2E2E]"
+                              >
+                                <Rocket className="h-3.5 w-3.5" />
+                                Open Round
+                              </button>
+                            ) : null}
+
+                            {s.status === 'suspended' ? (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  moderateStartup(s.id, 'approved', 'Reactivated by admin');
+                                  setManageNotice(`${s.name} reactivated.`);
+                                }}
+                                title="Reactivate startup"
+                                aria-label="Reactivate startup"
+                                className="inline-flex items-center gap-1 rounded-lg border border-[#BBF7D0] bg-[#F0FDF4] px-2.5 py-1 text-[11px] font-semibold text-[#15803D] transition hover:bg-[#DCFCE7]"
+                              >
+                                <PlayCircle className="h-3.5 w-3.5" />
+                                Resume
+                              </button>
+                            ) : s.status === 'approved' ? (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  moderateStartup(s.id, 'suspended', 'Paused by admin');
+                                  setManageNotice(`${s.name} suspended from marketplace.`);
+                                }}
+                                title="Pause / suspend startup"
+                                aria-label="Pause or suspend startup"
+                                className="inline-flex items-center gap-1 rounded-lg border border-[#FDE68A] bg-[#FFFBEB] px-2.5 py-1 text-[11px] font-semibold text-[#B45309] transition hover:bg-[#FEF3C7]"
+                              >
+                                <PauseCircle className="h-3.5 w-3.5" />
+                                Pause
+                              </button>
+                            ) : null}
+
+                            <button
+                              type="button"
+                              onClick={() => setConfirmRemoveId(s.id)}
+                              title="Archive or delete startup"
+                              aria-label="Archive or delete startup"
+                              className="inline-flex items-center gap-1 rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-2.5 py-1 text-[11px] font-semibold text-[#DC2626] transition hover:bg-[#FEE2E2]"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                              Delete
+                            </button>
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
       {/* Profit Distributions Control Center */}
-      <section className="rounded-[20px] border border-[#E2E8F0] bg-white p-6 shadow-xs">
+      <section id="profit-distributions" className="rounded-[20px] border border-[#E2E8F0] bg-white p-6 shadow-xs">
         <div className="flex flex-col justify-between gap-3 border-b border-[#E2E8F0] pb-4 sm:flex-row sm:items-center">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#E6FBF5] text-[#00A87E]">
@@ -315,10 +680,11 @@ export const AdminDashboard: React.FC = () => {
                         currentProfitPoolNum <= 0
                       }
                       onClick={handleReleaseProfits}
-                      className="inline-flex shrink-0 items-center justify-center gap-2 rounded-[10px] bg-[#00C896] px-5 py-2.5 text-xs font-extrabold text-white shadow-xs transition hover:bg-[#00A87E] disabled:cursor-not-allowed disabled:opacity-50"
+                      title="Release Profits"
+                      aria-label="Release Profits"
+                      className="inline-flex shrink-0 items-center justify-center p-2 text-[#00A87E] transition hover:scale-110 hover:text-[#047857] disabled:cursor-not-allowed disabled:opacity-40"
                     >
-                      <Coins className="h-4 w-4" />
-                      Release Profits
+                      <Coins className="h-5 w-5" />
                     </button>
                   </div>
                   <div className="mt-2.5 flex flex-wrap gap-1.5">
@@ -391,11 +757,22 @@ export const AdminDashboard: React.FC = () => {
 
       {/* 1. Startup Moderation Queue */}
       <section className="rounded-[20px] border border-[#E2E8F0] bg-white p-6">
-        <div className="mb-4 flex items-center gap-2">
-          <ShieldAlert className="h-5 w-5 text-[#D97706]" />
-          <h2 className="text-base font-extrabold text-[#0F172A]">
-            Pending Startup Moderation ({pendingStartups.length})
-          </h2>
+        <div className="mb-4 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <ShieldAlert className="h-5 w-5 text-[#D97706]" />
+            <h2 className="text-base font-extrabold text-[#0F172A]">
+              Pending Startup Moderation ({pendingStartups.length})
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={() => navigate('/admin/approvals')}
+            title="Open full Startup Approval Requests screen"
+            aria-label="Open full Startup Approval Requests screen"
+            className="inline-flex items-center justify-center p-1 text-[#1A1A1A] transition hover:scale-110 hover:text-[#2563EB]"
+          >
+            <ExternalLink className="h-4.5 w-4.5" />
+          </button>
         </div>
 
         {pendingStartups.length === 0 ? (
@@ -424,19 +801,30 @@ export const AdminDashboard: React.FC = () => {
                 <div className="flex shrink-0 gap-2">
                   <button
                     type="button"
-                    onClick={() => moderateStartup(s.id, 'approved')}
-                    className="inline-flex items-center gap-1 rounded-lg bg-[#16A34A] px-3 py-1.5 text-xs font-bold text-white"
+                    onClick={() => navigate(`/admin/approvals?startup=${s.id}`)}
+                    title="Inspect full 6-phase submission"
+                    aria-label="Inspect full 6-phase submission"
+                    className="inline-flex items-center justify-center p-1 text-[#334155] transition hover:scale-110 hover:text-[#1A1A1A]"
                   >
-                    <CheckCircle2 className="h-3.5 w-3.5" />
-                    Approve
+                    <Eye className="h-5 w-5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => moderateStartup(s.id, 'approved')}
+                    title="Approve startup"
+                    aria-label="Approve startup"
+                    className="inline-flex items-center justify-center p-1 text-[#16A34A] transition hover:scale-110 hover:text-[#15803D]"
+                  >
+                    <CheckCircle2 className="h-5 w-5" />
                   </button>
                   <button
                     type="button"
                     onClick={() => moderateStartup(s.id, 'rejected', 'Incomplete financials')}
-                    className="inline-flex items-center gap-1 rounded-lg border border-[#EF4444]/40 bg-[#FEF2F2] px-3 py-1.5 text-xs font-bold text-[#EF4444]"
+                    title="Reject startup"
+                    aria-label="Reject startup"
+                    className="inline-flex items-center justify-center p-1 text-[#EF4444] transition hover:scale-110 hover:text-[#B91C1C]"
                   >
-                    <XCircle className="h-3.5 w-3.5" />
-                    Reject
+                    <XCircle className="h-5 w-5" />
                   </button>
                 </div>
               </div>
@@ -446,7 +834,7 @@ export const AdminDashboard: React.FC = () => {
       </section>
 
       {/* 2. Manual Payment Escrow Clearing */}
-      <section className="rounded-[20px] border border-[#E2E8F0] bg-white p-6">
+      <section id="payments-queue" className="scroll-mt-20 rounded-[20px] border border-[#E2E8F0] bg-white p-6">
         <div className="mb-4 flex items-center gap-2">
           <CreditCard className="h-5 w-5 text-[#1A73E8]" />
           <h2 className="text-base font-extrabold text-[#0F172A]">
@@ -480,16 +868,20 @@ export const AdminDashboard: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => reviewPaymentSubmission(inv.id, true)}
-                    className="rounded-lg bg-[#1A73E8] px-3.5 py-1.5 text-xs font-bold text-white"
+                    title="Confirm & mint Sepolia receipt"
+                    aria-label="Confirm and mint Sepolia receipt"
+                    className="inline-flex items-center justify-center p-1 text-[#1A73E8] transition hover:scale-110 hover:text-[#1D4ED8]"
                   >
-                    Confirm &amp; Mint Sepolia Tx
+                    <Check className="h-5 w-5" />
                   </button>
                   <button
                     type="button"
                     onClick={() => reviewPaymentSubmission(inv.id, false)}
-                    className="rounded-lg border border-[#E2E8F0] bg-white px-3 py-1.5 text-xs font-bold text-[#EF4444]"
+                    title="Decline payment"
+                    aria-label="Decline payment"
+                    className="inline-flex items-center justify-center p-1 text-[#EF4444] transition hover:scale-110 hover:text-[#B91C1C]"
                   >
-                    Decline
+                    <X className="h-5 w-5" />
                   </button>
                 </div>
               </div>
@@ -584,10 +976,11 @@ export const AdminDashboard: React.FC = () => {
                             payoutRefs[inv.id]?.trim() || `REL-${Date.now().toString().slice(-6)}`,
                           )
                         }
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#16A34A] px-3.5 py-1.5 text-xs font-bold text-white transition hover:bg-[#15803D]"
+                        title="Verify & release profit"
+                        aria-label="Verify and release profit"
+                        className="inline-flex shrink-0 items-center justify-center p-1.5 text-[#16A34A] transition hover:scale-110 hover:text-[#15803D]"
                       >
-                        <ShieldCheck className="h-3.5 w-3.5" />
-                        Verify &amp; Release Profit
+                        <ShieldCheck className="h-5 w-5" />
                       </button>
                     </div>
                   </div>
@@ -637,7 +1030,7 @@ export const AdminDashboard: React.FC = () => {
         </section>
 
         {/* Identity KYC Queue */}
-        <section className="rounded-[20px] border border-[#E2E8F0] bg-white p-6">
+        <section id="kyc-queue" className="scroll-mt-20 rounded-[20px] border border-[#E2E8F0] bg-white p-6">
           <div className="mb-4 flex items-center gap-2">
             <UserCheck className="h-5 w-5 text-purple-600" />
             <h2 className="text-base font-extrabold text-[#0F172A]">
@@ -665,20 +1058,24 @@ export const AdminDashboard: React.FC = () => {
                       {u.verificationSelfieName || 'selfie.jpg'}
                     </div>
                   </div>
-                  <div className="flex gap-2">
+                  <div className="flex shrink-0 gap-2">
                     <button
                       type="button"
                       onClick={() => reviewUserVerification(u.uid, true)}
-                      className="rounded-lg bg-[#16A34A] px-3 py-1.5 text-xs font-bold text-white"
+                      title="Verify KYC"
+                      aria-label="Verify KYC"
+                      className="inline-flex items-center justify-center p-1 text-[#16A34A] transition hover:scale-110 hover:text-[#15803D]"
                     >
-                      Verify
+                      <UserCheck className="h-5 w-5" />
                     </button>
                     <button
                       type="button"
                       onClick={() => reviewUserVerification(u.uid, false, 'Blurry ID image')}
-                      className="rounded-lg border border-[#E2E8F0] bg-white px-3 py-1.5 text-xs font-bold text-[#EF4444]"
+                      title="Reject KYC"
+                      aria-label="Reject KYC"
+                      className="inline-flex items-center justify-center p-1 text-[#EF4444] transition hover:scale-110 hover:text-[#B91C1C]"
                     >
-                      Reject
+                      <XCircle className="h-5 w-5" />
                     </button>
                   </div>
                 </div>
@@ -728,9 +1125,11 @@ export const AdminDashboard: React.FC = () => {
                         const r = ticketReplies[t.id]?.trim();
                         if (r) respondToTicket(t.id, r);
                       }}
-                      className="rounded-lg bg-[#1A73E8] px-3 py-1.5 text-xs font-bold text-white"
+                      title="Send response"
+                      aria-label="Send response"
+                      className="inline-flex shrink-0 items-center justify-center p-1.5 text-[#1A73E8] transition hover:scale-110 hover:text-[#1D4ED8]"
                     >
-                      Send
+                      <Send className="h-4.5 w-4.5" />
                     </button>
                   </div>
                 </div>
@@ -763,13 +1162,129 @@ export const AdminDashboard: React.FC = () => {
             />
             <button
               type="submit"
-              className="rounded-[10px] bg-[#0B1120] px-4 py-2 text-xs font-bold text-white hover:bg-[#1E293B]"
+              title="Send global broadcast"
+              aria-label="Send global broadcast"
+              className="inline-flex items-center justify-center p-1.5 text-[#1A1A1A] transition hover:scale-110 hover:text-[#D97706]"
             >
-              Send Global Broadcast
+              <Megaphone className="h-5 w-5" />
             </button>
           </form>
         </section>
       </div>
+
+      {/* 5. Users & Accounts Directory */}
+      <section
+        id="users-directory"
+        className="scroll-mt-20 rounded-[20px] border border-white/80 bg-white/85 p-6 shadow-xs backdrop-blur-xl"
+      >
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-purple-50 text-purple-600">
+              <Users className="h-4.5 w-4.5" />
+            </div>
+            <div>
+              <h2 className="text-base font-extrabold text-[#1A1A1A]">
+                Manage Users ({users.length})
+              </h2>
+              <p className="text-xs text-[#64748B]">
+                Directory of registered founders, investors, and administrators with KYC status.
+              </p>
+            </div>
+          </div>
+          {pendingVerifications.length > 0 && (
+            <button
+              type="button"
+              onClick={() => scrollToSection('kyc-queue')}
+              className="rounded-full bg-purple-100 px-3 py-1 text-[11px] font-bold text-purple-700 hover:bg-purple-200"
+            >
+              {pendingVerifications.length} Pending KYC →
+            </button>
+          )}
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[640px] border-collapse text-left text-xs">
+            <thead>
+              <tr className="border-b border-[#E2E8F0] text-[11px] font-bold tracking-wider text-[#64748B] uppercase">
+                <th className="py-2.5 pr-4">User</th>
+                <th className="py-2.5 pr-4">Role</th>
+                <th className="py-2.5 pr-4">KYC Status</th>
+                <th className="py-2.5 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#E2E8F0]/70">
+              {users.map((u) => (
+                <tr key={u.uid} className="transition hover:bg-[#F8FAFC]/80">
+                  <td className="py-3 pr-4">
+                    <div className="font-bold text-[#1A1A1A]">{u.displayName}</div>
+                    <div className="text-[11px] text-[#64748B]">{u.email}</div>
+                  </td>
+                  <td className="py-3 pr-4">
+                    <span className="rounded-full bg-[#F1F5F9] px-2.5 py-0.5 text-[11px] font-semibold text-[#334155] capitalize">
+                      {u.role === 'entrepreneur' ? 'Founder' : u.role}
+                    </span>
+                  </td>
+                  <td className="py-3 pr-4">
+                    <span
+                      className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-bold capitalize ${
+                        u.verificationStatus === 'verified'
+                          ? 'bg-[#DCFCE7] text-[#15803D]'
+                          : u.verificationStatus === 'pending'
+                            ? 'bg-[#FEF3C7] text-[#B45309]'
+                            : u.verificationStatus === 'rejected'
+                              ? 'bg-[#FEE2E2] text-[#B91C1C]'
+                              : 'bg-[#F1F5F9] text-[#64748B]'
+                      }`}
+                    >
+                      {u.verificationStatus}
+                    </span>
+                  </td>
+                  <td className="py-3 text-right">
+                    {u.verificationStatus === 'pending' ? (
+                      <div className="inline-flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => reviewUserVerification(u.uid, true)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-[#BBF7D0] bg-[#F0FDF4] px-2.5 py-1 text-[11px] font-semibold text-[#15803D] hover:bg-[#DCFCE7]"
+                        >
+                          <UserCheck className="h-3.5 w-3.5" />
+                          Verify
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => reviewUserVerification(u.uid, false, 'Blurry ID image')}
+                          className="inline-flex items-center gap-1 rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-2.5 py-1 text-[11px] font-semibold text-[#DC2626] hover:bg-[#FEE2E2]"
+                        >
+                          <XCircle className="h-3.5 w-3.5" />
+                          Reject
+                        </button>
+                      </div>
+                    ) : (
+                      <span className="text-[11px] text-[#94A3B8]">—</span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <LaunchRoundModal
+        open={roundModalOpen}
+        startups={approvedStartups}
+        initialStartupId={roundStartupId}
+        lockStartup={roundStartupLocked}
+        onClose={() => setRoundModalOpen(false)}
+        onSubmit={(input) => {
+          const created = createFundingRound(input);
+          if (created) {
+            setManageNotice(
+              `Funding round "${created.title}" is now live for ${created.startupName}.`,
+            );
+          }
+        }}
+      />
     </div>
   );
 };

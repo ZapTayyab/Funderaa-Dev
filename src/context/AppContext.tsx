@@ -60,7 +60,14 @@ function loadInitialState(): PersistedState {
     if (raw) {
       const parsed = JSON.parse(raw) as PersistedState;
       if (parsed && Array.isArray(parsed.users) && Array.isArray(parsed.startups)) {
-        return parsed;
+        const seedBannerMap = new Map(DEMO_STARTUPS.map((s) => [s.id, s.bannerUrl]));
+        return {
+          ...parsed,
+          startups: parsed.startups.map((s) => ({
+            ...s,
+            bannerUrl: s.bannerUrl || seedBannerMap.get(s.id),
+          })),
+        };
       }
     }
   } catch {
@@ -86,7 +93,8 @@ interface CreateStartupInput {
   targetAmount: number;
   equityOffered: number;
   valuation: number;
-  website?: string;
+  website: string;
+  bannerUrl: string;
   businessRegNumber?: string;
   monthlyRevenue?: string;
   description: string;
@@ -97,6 +105,7 @@ interface CreateRoundInput {
   title: string;
   targetAmount: number;
   minInvestment: number;
+  equityOffered?: number;
   deadlineDays: number;
 }
 
@@ -160,7 +169,9 @@ interface AppContextValue {
 
   createStartup: (input: CreateStartupInput) => StartupModel | null;
   moderateStartup: (startupId: string, status: StartupStatus, notes?: string) => void;
+  deleteStartup: (startupId: string, mode?: 'archive' | 'delete') => void;
   createFundingRound: (input: CreateRoundInput) => FundingRoundModel | null;
+  closeFundingRound: (roundId: string) => void;
 
   submitInvestment: (input: InvestInput) => InvestmentModel | null;
   reviewPaymentSubmission: (investmentId: string, approve: boolean) => void;
@@ -608,6 +619,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       equityOffered: input.equityOffered,
       valuation: input.valuation,
       website: input.website,
+      bannerUrl: input.bannerUrl,
       businessRegNumber: input.businessRegNumber,
       monthlyRevenue: input.monthlyRevenue,
       description: input.description,
@@ -640,6 +652,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const target = state.startups.find((s) => s.id === startupId);
     if (!target) return;
     const nowIso = new Date().toISOString();
+    const labelMap: Record<StartupStatus, string> = {
+      pending: 'Pending Review',
+      approved: 'Approved',
+      rejected: 'Rejected',
+      changes_requested: 'Changes Requested',
+      suspended: 'Suspended',
+      archived: 'Archived',
+    };
     setState((prev) => ({
       ...prev,
       startups: prev.startups.map((s) =>
@@ -653,10 +673,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             }
           : s,
       ),
+      rounds:
+        status === 'archived'
+          ? prev.rounds.map((r) =>
+              r.startupId === startupId && r.status === 'open'
+                ? { ...r, status: 'closed' }
+                : r,
+            )
+          : prev.rounds,
       notifications: [
         {
           id: `notif-${Date.now()}`,
-          title: `Startup ${status === 'approved' ? 'Approved' : status === 'rejected' ? 'Rejected' : 'Updated'}`,
+          title: `Startup ${labelMap[status]}`,
           body: `${target.name} moderation status updated to ${status.replace('_', ' ')}.`,
           type: status === 'approved' ? 'success' : 'warning',
           read: false,
@@ -667,16 +695,59 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }));
   };
 
+  const deleteStartup = (startupId: string, mode: 'archive' | 'delete' = 'archive') => {
+    const target = state.startups.find((s) => s.id === startupId);
+    if (!target) return;
+    const nowIso = new Date().toISOString();
+    if (mode === 'delete') {
+      setState((prev) => ({
+        ...prev,
+        startups: prev.startups.filter((s) => s.id !== startupId),
+        rounds: prev.rounds.map((r) =>
+          r.startupId === startupId && r.status === 'open'
+            ? { ...r, status: 'closed' }
+            : r,
+        ),
+        notifications: [
+          {
+            id: `notif-${Date.now()}`,
+            title: 'Startup Removed',
+            body: `${target.name} (${target.startupNumber}) was permanently removed from the platform.`,
+            type: 'warning',
+            read: false,
+            createdAt: nowIso,
+          },
+          ...prev.notifications,
+        ],
+      }));
+      return;
+    }
+    moderateStartup(startupId, 'archived', 'Archived by admin');
+  };
+
   const createFundingRound = (input: CreateRoundInput): FundingRoundModel | null => {
     if (!currentUser) return null;
     const startup = state.startups.find((s) => s.id === input.startupId);
-    if (!startup) return null;
+    if (!startup || startup.status !== 'approved') return null;
+
+    const isAdmin = currentUser.role === 'admin';
+    const isVerifiedOwner =
+      currentUser.role === 'entrepreneur' &&
+      currentUser.isVerified &&
+      startup.founderId === currentUser.uid;
+    if (!isAdmin && !isVerifiedOwner) {
+      return null;
+    }
     const nowIso = new Date().toISOString();
+    const resolvedEquity =
+      typeof input.equityOffered === 'number' && input.equityOffered > 0
+        ? input.equityOffered
+        : startup.equityOffered;
     const round: FundingRoundModel = {
       id: `round-${Date.now()}`,
       startupId: startup.id,
       startupName: startup.name,
-      founderId: currentUser.uid,
+      founderId: startup.founderId,
       title: input.title,
       targetAmount: input.targetAmount,
       raisedAmount: 0,
@@ -685,6 +756,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       deadline: new Date(Date.now() + input.deadlineDays * 86400000).toISOString(),
       investorCount: 0,
       valuation: startup.valuation,
+      equityOffered: resolvedEquity,
       settlementStatus: 'unreleased',
       totalDistributedUsd: 0,
       distributionCount: 0,
@@ -692,6 +764,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     };
     setState((prev) => ({
       ...prev,
+      startups: prev.startups.map((s) =>
+        s.id === startup.id && resolvedEquity !== s.equityOffered
+          ? { ...s, equityOffered: resolvedEquity, updatedAt: nowIso }
+          : s,
+      ),
       rounds: [round, ...prev.rounds],
       notifications: [
         {
@@ -706,6 +783,29 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       ],
     }));
     return round;
+  };
+
+  const closeFundingRound = (roundId: string) => {
+    const target = state.rounds.find((r) => r.id === roundId);
+    if (!target || target.status !== 'open') return;
+    const nowIso = new Date().toISOString();
+    setState((prev) => ({
+      ...prev,
+      rounds: prev.rounds.map((r) =>
+        r.id === roundId ? { ...r, status: 'closed' } : r,
+      ),
+      notifications: [
+        {
+          id: `notif-${Date.now()}`,
+          title: 'Funding Round Closed',
+          body: `${target.title} for ${target.startupName} has been closed to new investments.`,
+          type: 'info',
+          read: false,
+          createdAt: nowIso,
+        },
+        ...prev.notifications,
+      ],
+    }));
   };
 
   const submitInvestment = (input: InvestInput): InvestmentModel | null => {
@@ -1219,7 +1319,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         submitKycVerification,
         createStartup,
         moderateStartup,
+        deleteStartup,
         createFundingRound,
+        closeFundingRound,
         submitInvestment,
         reviewPaymentSubmission,
         reviewUserVerification,

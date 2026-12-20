@@ -5,6 +5,7 @@ import {
   Blocks,
   Briefcase,
   CircleDollarSign,
+  ClipboardCheck,
   Home,
   LogOut,
   PieChart,
@@ -23,7 +24,7 @@ interface NavTab {
 }
 
 export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { currentUser, logout, unreadNotificationsCount, loginAsRole } = useApp();
+  const { currentUser, logout, unreadNotificationsCount } = useApp();
   const navigate = useNavigate();
   const [chatOpen, setChatOpen] = useState(false);
 
@@ -33,6 +34,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     currentUser.role === 'admin'
       ? [
           { label: 'Dashboard', to: '/dashboard', icon: Home },
+          { label: 'Approvals', to: '/admin/approvals', icon: ClipboardCheck },
           { label: 'Moderation', to: '/admin/queue', icon: ShieldCheck },
           { label: 'Explorer', to: '/blockchain-explorer', icon: Blocks },
           { label: 'Profile', to: '/profile', icon: User },
@@ -127,33 +129,6 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             </div>
 
             <div className="flex items-center gap-2.5">
-              {/* Role Switcher for quick testing */}
-              <div className="hidden items-center gap-1 rounded-full border border-[#E2E8F0] bg-[#F8FAFC] p-1 sm:flex">
-                {(
-                  [
-                    { id: 'investor', label: 'Investor' },
-                    { id: 'entrepreneur', label: 'Founder' },
-                    { id: 'admin', label: 'Admin' },
-                  ] as const
-                ).map((r) => (
-                  <button
-                    key={r.id}
-                    type="button"
-                    onClick={() => {
-                      loginAsRole(r.id);
-                      navigate('/dashboard');
-                    }}
-                    className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
-                      currentUser.role === r.id
-                        ? 'bg-[#1A73E8] text-white shadow-xs'
-                        : 'text-[#64748B] hover:text-[#0F172A]'
-                    }`}
-                  >
-                    {r.label}
-                  </button>
-                ))}
-              </div>
-
               <button
                 type="button"
                 onClick={() => navigate('/notifications')}

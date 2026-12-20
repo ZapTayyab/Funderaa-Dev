@@ -2,7 +2,13 @@ export type UserRole = 'investor' | 'entrepreneur' | 'admin';
 
 export type VerificationStatus = 'unverified' | 'pending' | 'verified' | 'rejected';
 
-export type StartupStatus = 'pending' | 'approved' | 'rejected' | 'changes_requested';
+export type StartupStatus =
+  | 'pending'
+  | 'approved'
+  | 'rejected'
+  | 'changes_requested'
+  | 'suspended'
+  | 'archived';
 
 export type RoundStatus = 'open' | 'closed' | 'funded';
 
@@ -49,6 +55,7 @@ export interface StartupModel {
   description: string;
   industry: string;
   website?: string;
+  bannerUrl?: string;
   location: string;
   teamSize: number;
   status: StartupStatus;
@@ -86,6 +93,7 @@ export interface FundingRoundModel {
   deadline: string;
   investorCount: number;
   valuation: number;
+  equityOffered?: number;
   settlementStatus: 'unreleased' | 'releasing' | 'released';
   totalDistributedUsd: number;
   distributionCount: number;

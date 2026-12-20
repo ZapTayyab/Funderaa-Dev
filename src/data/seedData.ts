@@ -6,6 +6,10 @@ import type {
   SupportTicketModel,
   UserModel,
 } from '../types/funderaa';
+import lumenBanner from '../assets/images/banner_lumen_ai_1797767603535.jpg';
+import payrailBanner from '../assets/images/banner_payrail_fintech_1797767603497.jpg';
+import gridlineBanner from '../assets/images/banner_gridline_iot_1797767603953.jpg';
+import medtraceBanner from '../assets/images/banner_medtrace_bio_1797767604111.jpg';
 
 const now = Date.now();
 const daysAgo = (d: number) => new Date(now - d * 86400000).toISOString();
@@ -74,6 +78,7 @@ export const DEMO_STARTUPS: StartupModel[] = [
       'Enterprise intelligence platform automating supply-chain demand forecasting and anomaly detection for MENA & South Asian logistics fleets.',
     industry: 'Data & AI',
     website: 'https://lumenlabs.ai',
+    bannerUrl: lumenBanner,
     location: 'Lahore, Pakistan',
     teamSize: 14,
     status: 'approved',
@@ -105,6 +110,7 @@ export const DEMO_STARTUPS: StartupModel[] = [
       'Unified B2B cross-border settlement infrastructure connecting local mobile wallets with audited stablecoin treasury rails.',
     industry: 'Fintech & Web3',
     website: 'https://payrailmesh.io',
+    bannerUrl: payrailBanner,
     location: 'Karachi, Pakistan',
     teamSize: 11,
     status: 'approved',
@@ -135,6 +141,7 @@ export const DEMO_STARTUPS: StartupModel[] = [
       'Smart industrial IoT telemetry and predictive maintenance controllers for textile and solar micro-grid facilities.',
     industry: 'Automation',
     website: 'https://gridline.tech',
+    bannerUrl: gridlineBanner,
     location: 'Islamabad, Pakistan',
     teamSize: 19,
     status: 'approved',
@@ -165,6 +172,7 @@ export const DEMO_STARTUPS: StartupModel[] = [
       'Cold-chain pharmaceutical verification sensors with immutable batch audit logs for regional clinics and pharmacies.',
     industry: 'HealthTech',
     website: 'https://medtrace.pk',
+    bannerUrl: medtraceBanner,
     location: 'Lahore, Pakistan',
     teamSize: 7,
     status: 'pending',

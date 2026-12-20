@@ -64,6 +64,7 @@ export const FundLiIcon: React.FC<FundLiIconProps> = ({
   }, [interactive, detectionRadius]);
 
   const strokeGradId = `fundli-stroke-${uid}`;
+  const bodyGradId = `fundli-body-${uid}`;
   const eyeGradId = `fundli-eye-${uid}`;
   const glowFilterId = `fundli-glow-${uid}`;
 
@@ -94,20 +95,22 @@ export const FundLiIcon: React.FC<FundLiIconProps> = ({
           <stop offset="100%" stopColor={variant === 'dark' ? '#FDE6D2' : '#FB923C'} />
         </linearGradient>
 
+        <linearGradient
+          id={bodyGradId}
+          x1="16"
+          y1="16"
+          x2="96"
+          y2="104"
+          gradientUnits="userSpaceOnUse"
+        >
+          <stop offset="0%" stopColor="#3B82F6" />
+          <stop offset="100%" stopColor="#EC4899" />
+        </linearGradient>
+
         <linearGradient id={eyeGradId} x1="0" y1="0" x2="0" y2="1">
-          {variant === 'dark' ? (
-            <>
-              <stop offset="0%" stopColor="#FFFFFF" />
-              <stop offset="62%" stopColor="#F0FDFF" />
-              <stop offset="100%" stopColor="#BAE6FD" />
-            </>
-          ) : (
-            <>
-              <stop offset="0%" stopColor="#0F172A" />
-              <stop offset="60%" stopColor="#1E3A8A" />
-              <stop offset="100%" stopColor="#0284C7" />
-            </>
-          )}
+          <stop offset="0%" stopColor="#FFFFFF" />
+          <stop offset="70%" stopColor="#F8FAFC" />
+          <stop offset="100%" stopColor="#E0F2FE" />
         </linearGradient>
 
         <filter id={glowFilterId} x="-25%" y="-25%" width="150%" height="150%">
@@ -119,7 +122,7 @@ export const FundLiIcon: React.FC<FundLiIconProps> = ({
         </filter>
       </defs>
 
-      {/* Transparent interior glowing speech-bubble emblem */}
+      {/* Filled glowing speech-bubble emblem */}
       <path
         d="M 18 54
            C 18 28, 34 18, 59 19
@@ -128,7 +131,7 @@ export const FundLiIcon: React.FC<FundLiIconProps> = ({
            C 81 91, 76 102, 68 102
            C 61 102, 58 91, 56 80
            C 33 81, 18 72, 18 54 Z"
-        fill="none"
+        fill={`url(#${bodyGradId})`}
         stroke={`url(#${strokeGradId})`}
         strokeWidth="7"
         strokeLinecap="round"
