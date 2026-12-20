@@ -48,3 +48,5 @@ desktop.ini
 # --- Upload Key ---
 /android/key.properties
 *.jks
+
+node_modules/

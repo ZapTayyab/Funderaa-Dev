@@ -15,6 +15,26 @@ const HANDLED_EVENTS = new Set([
   'payment.completed',
 ]);
 
+interface SafepayMetadata {
+  roundId?: string;
+  startupId?: string;
+  userId?: string;
+  investorId?: string;
+  investorEmail?: string;
+  amountPkr?: number | string;
+  amountUsd?: number | string;
+  currency?: string;
+  exchangeRate?: number | string;
+  investorName?: string;
+  startupName?: string;
+  roundTitle?: string;
+  startupLogoUrl?: string;
+  investorProcessingFeeAmount?: number | string;
+  platformSuccessFeeAmount?: number | string;
+  totalChargeAmount?: number | string;
+  source?: string;
+}
+
 interface SafepayWebhookPayload {
   type?: string;
   event_type?: string;
@@ -23,23 +43,24 @@ interface SafepayWebhookPayload {
     tracker?: string | { token?: string };
     amount?: number;
     currency?: string;
-    metadata?: {
-      roundId?: string;
-      startupId?: string;
-      userId?: string;
-      investorEmail?: string;
-      amountPkr?: number | string;
-    };
+    metadata?: SafepayMetadata;
   };
   tracker?: string;
-  metadata?: {
-    roundId?: string;
-    startupId?: string;
-    userId?: string;
-    investorEmail?: string;
-    amountPkr?: number | string;
-  };
+  metadata?: SafepayMetadata;
 }
+
+const optionalNonNegative = (value: unknown): number | undefined => {
+  if (value === undefined || value === null || value === '') return undefined;
+  const parsed = typeof value === 'string' ? Number(value) : value;
+  if (typeof parsed !== 'number' || !Number.isFinite(parsed) || parsed < 0) return undefined;
+  return parsed;
+};
+
+const optionalText = (value: unknown, max: number): string | undefined => {
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  return trimmed ? trimmed.slice(0, max) : undefined;
+};
 
 export interface WebhookSuccess {
   ok: true;
@@ -107,8 +128,20 @@ function extractWebhookDetails(payload: SafepayWebhookPayload):
       roundId: string;
       startupId: string;
       userId: string;
+      investorId: string;
       investorEmail: string;
       amountPkr: number;
+      amountUsd?: number;
+      currency: 'usd' | 'pkr';
+      exchangeRate?: number;
+      investorName?: string;
+      startupName?: string;
+      roundTitle?: string;
+      startupLogoUrl?: string;
+      investorProcessingFeeAmount?: number;
+      platformSuccessFeeAmount?: number;
+      totalChargeAmount?: number;
+      source?: 'flutter_client' | 'web' | 'unknown';
     }
   | { ok: false; ignored?: boolean; error: string } {
   const eventType = String(payload.type || payload.event_type || '').trim();
@@ -125,8 +158,13 @@ function extractWebhookDetails(payload: SafepayWebhookPayload):
 
   const roundId = metadata.roundId;
   const startupId = metadata.startupId;
-  const userId = metadata.userId;
+  const userId = metadata.userId || metadata.investorId;
+  const investorId = metadata.investorId || metadata.userId;
   const investorEmail = metadata.investorEmail;
+
+  if (metadata.userId && metadata.investorId && metadata.userId !== metadata.investorId) {
+    return { ok: false, error: 'Webhook userId and investorId metadata do not match.' };
+  }
 
   const rawAmountPkr =
     metadata.amountPkr !== undefined
@@ -138,7 +176,7 @@ function extractWebhookDetails(payload: SafepayWebhookPayload):
   if (!isValidId(rawTracker)) {
     return { ok: false, error: 'Webhook missing valid Safepay trackerToken.' };
   }
-  if (!isValidId(roundId) || !isValidId(startupId) || !isValidId(userId)) {
+  if (!isValidId(roundId) || !isValidId(startupId) || !isValidId(userId) || !isValidId(investorId)) {
     return { ok: false, error: 'Webhook missing valid roundId, startupId, or userId metadata.' };
   }
   if (!isValidEmail(investorEmail)) {
@@ -148,6 +186,34 @@ function extractWebhookDetails(payload: SafepayWebhookPayload):
     return { ok: false, error: 'Webhook amountPkr is outside permitted bounds.' };
   }
 
+  const rawAmountUsd = optionalNonNegative(metadata.amountUsd);
+  const rawExchangeRate = optionalNonNegative(metadata.exchangeRate);
+  const wantsUsd =
+    rawAmountUsd !== undefined ||
+    metadata.currency?.toLowerCase() === 'usd' ||
+    metadata.source === 'flutter_client';
+
+  let amountUsd = rawAmountUsd;
+  if (wantsUsd && amountUsd === undefined) {
+    const rate = rawExchangeRate && rawExchangeRate > 0 ? rawExchangeRate : undefined;
+    if (rate) amountUsd = Math.round((Math.round(rawAmountPkr) / rate) * 100) / 100;
+  }
+  if (wantsUsd && (!amountUsd || !Number.isFinite(amountUsd) || amountUsd <= 0)) {
+    return { ok: false, error: 'Webhook missing valid amountUsd metadata for USD ledger writes.' };
+  }
+  if (rawExchangeRate !== undefined && rawExchangeRate <= 0) {
+    return { ok: false, error: 'Webhook exchangeRate must be greater than zero.' };
+  }
+
+  const source =
+    metadata.source === 'flutter_client'
+      ? 'flutter_client'
+      : metadata.source === 'web'
+        ? 'web'
+        : wantsUsd
+          ? 'flutter_client'
+          : 'unknown';
+
   return {
     ok: true,
     eventType,
@@ -155,8 +221,20 @@ function extractWebhookDetails(payload: SafepayWebhookPayload):
     roundId,
     startupId,
     userId,
+    investorId,
     investorEmail: investorEmail.trim().toLowerCase(),
     amountPkr: Math.round(rawAmountPkr),
+    ...(amountUsd !== undefined ? { amountUsd } : {}),
+    currency: wantsUsd ? 'usd' : 'pkr',
+    ...(rawExchangeRate !== undefined ? { exchangeRate: rawExchangeRate } : {}),
+    investorName: optionalText(metadata.investorName, 120),
+    startupName: optionalText(metadata.startupName, 160),
+    roundTitle: optionalText(metadata.roundTitle, 160),
+    startupLogoUrl: optionalText(metadata.startupLogoUrl, 500),
+    investorProcessingFeeAmount: optionalNonNegative(metadata.investorProcessingFeeAmount),
+    platformSuccessFeeAmount: optionalNonNegative(metadata.platformSuccessFeeAmount),
+    totalChargeAmount: optionalNonNegative(metadata.totalChargeAmount),
+    source,
   };
 }
 
@@ -251,7 +329,14 @@ export async function handleSafepayWebhook(params: {
       const existingInv = await tx.get(investmentRef);
       if (existingInv.exists) {
         const existingData = existingInv.data();
-        if (existingData?.status === 'in_escrow' || existingData?.status === 'confirmed') {
+        const existingPaymentStatus = String(existingData?.paymentStatus ?? '').toLowerCase();
+        if (
+          existingData?.safepayCommitted === true ||
+          existingData?.status === 'in_escrow' ||
+          existingData?.status === 'confirmed' ||
+          existingPaymentStatus === 'in_escrow' ||
+          existingPaymentStatus === 'paid'
+        ) {
           return { idempotent: true };
         }
       }
@@ -262,12 +347,15 @@ export async function handleSafepayWebhook(params: {
       }
 
       const nowTs = FieldValue.serverTimestamp();
+      const isUsdLedger = parsed.currency === 'usd' && parsed.amountUsd !== undefined;
+      const roundLedgerIncrement = isUsdLedger ? parsed.amountUsd! : parsed.amountPkr;
 
       tx.set(
         investmentRef,
         {
           id: investmentId,
           userId: parsed.userId,
+          investorId: parsed.investorId,
           investorEmail: parsed.investorEmail,
           startupId: parsed.startupId,
           roundId: parsed.roundId,
@@ -277,12 +365,40 @@ export async function handleSafepayWebhook(params: {
           trackerToken: parsed.trackerToken,
           verifiedAt: nowTs,
           updatedAt: nowTs,
+          safepayCommitted: true,
+          currency: parsed.currency,
+          ...(parsed.source ? { source: parsed.source } : {}),
+          // USD ledger fields used by the Flutter client. Legacy web callers
+          // do not send amountUsd and keep their original PKR document shape.
+          ...(isUsdLedger
+            ? {
+                investorName: parsed.investorName || 'Investor',
+                startupName: parsed.startupName || '',
+                roundTitle: parsed.roundTitle || '',
+                ...(parsed.startupLogoUrl ? { startupLogoUrl: parsed.startupLogoUrl } : {}),
+                amount: parsed.amountUsd!,
+                amountUsd: parsed.amountUsd!,
+                paymentStatus: 'in_escrow',
+                escrowStatus: 'held',
+                ...(parsed.exchangeRate !== undefined ? { exchangeRate: parsed.exchangeRate } : {}),
+                ...(parsed.investorProcessingFeeAmount !== undefined
+                  ? { investorProcessingFeeAmount: parsed.investorProcessingFeeAmount }
+                  : {}),
+                ...(parsed.platformSuccessFeeAmount !== undefined
+                  ? { platformSuccessFeeAmount: parsed.platformSuccessFeeAmount }
+                  : {}),
+                ...(parsed.totalChargeAmount !== undefined
+                  ? { totalChargeAmount: parsed.totalChargeAmount }
+                  : {}),
+                createdAt: nowTs,
+              }
+            : {}),
         },
         { merge: true },
       );
 
       tx.update(roundRef, {
-        raisedAmount: FieldValue.increment(parsed.amountPkr),
+        raisedAmount: FieldValue.increment(roundLedgerIncrement),
         investorCount: FieldValue.increment(1),
         updatedAt: nowTs,
       });
@@ -294,9 +410,12 @@ export async function handleSafepayWebhook(params: {
           roundId: parsed.roundId,
           startupId: parsed.startupId,
           userId: parsed.userId,
+          investorId: parsed.investorId,
           paymentRail: 'safepay',
           trackerToken: parsed.trackerToken,
           amountPkr: parsed.amountPkr,
+          currency: parsed.currency,
+          ...(parsed.amountUsd !== undefined ? { amount: parsed.amountUsd, amountUsd: parsed.amountUsd } : {}),
           eventType: parsed.eventType,
           payloadHash,
           status: 'pending_on_chain',

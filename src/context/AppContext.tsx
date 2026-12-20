@@ -19,6 +19,7 @@ import type {
 } from '../types/funderaa';
 import {
   onAuthStateChanged,
+  signInWithEmailAndPassword,
   signInWithPopup,
   signOut as firebaseSignOut,
 } from 'firebase/auth';
@@ -84,6 +85,241 @@ function loadInitialState(): PersistedState {
   };
 }
 
+type FsDoc = Record<string, unknown>;
+
+export type FsRow = { id: string; data: FsDoc };
+
+const asString = (value: unknown, fallback = ''): string =>
+  typeof value === 'string' ? value : fallback;
+
+const asNumber = (value: unknown, fallback = 0): number =>
+  typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+
+const asBool = (value: unknown, fallback = false): boolean =>
+  typeof value === 'boolean' ? value : fallback;
+
+const asIso = (value: unknown): string => {
+  if (typeof value === 'string') return value;
+  if (value && typeof value === 'object') {
+    const withToDate = value as { toDate?: () => Date };
+    if (typeof withToDate.toDate === 'function') {
+      try {
+        return withToDate.toDate().toISOString();
+      } catch {
+        return '';
+      }
+    }
+  }
+  return '';
+};
+
+const asStringArray = (value: unknown): string[] =>
+  Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === 'string') : [];
+
+export const sortByCreatedAtDesc = <T extends { createdAt: string }>(items: T[]): T[] =>
+  [...items].sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+
+const isRecord = (value: unknown): value is FsDoc =>
+  Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+
+const mapUserRole = (value: unknown, fallback: UserRole): UserRole =>
+  value === 'investor' || value === 'entrepreneur' || value === 'admin' ? value : fallback;
+
+const mapVerificationStatus = (value: unknown): UserModel['verificationStatus'] =>
+  value === 'pending' || value === 'verified' || value === 'rejected' ? value : 'unverified';
+
+const mapStartupStatus = (value: unknown): StartupStatus => {
+  if (value === 'approved' || value === 'rejected' || value === 'changes_requested') return value;
+  return 'pending';
+};
+
+export function mapUser(uid: string, data: FsDoc): UserModel {
+  const email = asString(data.email);
+  const verificationStatus = mapVerificationStatus(data.verificationStatus);
+  return {
+    uid: asString(data.uid, uid),
+    email,
+    displayName: asString(data.displayName, email.split('@')[0] || 'User'),
+    role: mapUserRole(data.role, 'investor'),
+    isVerified: asBool(data.isVerified, verificationStatus === 'verified'),
+    verificationStatus,
+    verificationRejectionReason:
+      typeof data.verificationRejectionReason === 'string'
+        ? data.verificationRejectionReason
+        : undefined,
+    verificationAttempts: asNumber(data.verificationAttempts, 0),
+    walletAddress: typeof data.walletAddress === 'string' ? data.walletAddress : undefined,
+    emailVerified: asBool(data.emailVerified, false),
+    createdAt: asIso(data.createdAt) || new Date().toISOString(),
+  };
+}
+
+export function mapStartup(id: string, data: FsDoc): StartupModel {
+  const targetAmount = asNumber(data.targetAmount);
+  const equityOffered = asNumber(data.equityOffered);
+  const valuation =
+    asNumber(data.valuation) ||
+    (equityOffered > 0 ? Math.round((targetAmount * 100) / equityOffered) : 0);
+  const createdAt = asIso(data.createdAt) || new Date().toISOString();
+  return {
+    id: asString(data.id, id),
+    startupNumber: asString(data.startupNumber),
+    founderId: asString(data.founderId),
+    founderName: asString(data.founderName, 'Founder'),
+    name: asString(data.name, 'Untitled startup'),
+    description: asString(data.description),
+    industry: asString(data.industry),
+    website: typeof data.website === 'string' && data.website ? data.website : undefined,
+    location: asString(data.location),
+    teamSize: asNumber(data.teamSize),
+    status: mapStartupStatus(data.status),
+    rejectionReason: typeof data.rejectionReason === 'string' ? data.rejectionReason : undefined,
+    adminNotes: typeof data.adminNotes === 'string' ? data.adminNotes : undefined,
+    businessRegNumber:
+      typeof data.businessRegNumber === 'string' ? data.businessRegNumber : undefined,
+    countryOfRegistration:
+      typeof data.countryOfRegistration === 'string' ? data.countryOfRegistration : undefined,
+    yearFounded: typeof data.yearFounded === 'number' ? data.yearFounded : undefined,
+    businessType: typeof data.businessType === 'string' ? data.businessType : undefined,
+    currentStage: asString(data.currentStage),
+    monthlyRevenue: typeof data.monthlyRevenue === 'string' ? data.monthlyRevenue : undefined,
+    customerCount: typeof data.customerCount === 'number' ? data.customerCount : undefined,
+    targetAmount,
+    equityOffered,
+    valuation,
+    availableProfitPoolUsd:
+      typeof data.availableProfitPoolUsd === 'number' ? data.availableProfitPoolUsd : undefined,
+    riskScore: asNumber(data.riskScore),
+    riskFlags: asStringArray(data.riskFlags),
+    documentsVerified: asBool(data.documentsVerified),
+    createdAt,
+    updatedAt: asIso(data.updatedAt) || createdAt,
+  };
+}
+
+export function mapRound(id: string, data: FsDoc): FundingRoundModel {
+  const status = data.status === 'open' || data.status === 'funded' ? data.status : 'closed';
+  const settlementStatus =
+    data.settlementStatus === 'releasing' || data.settlementStatus === 'released'
+      ? data.settlementStatus
+      : 'unreleased';
+  const createdAt = asIso(data.createdAt) || new Date().toISOString();
+  return {
+    id: asString(data.id, id),
+    startupId: asString(data.startupId),
+    startupName: asString(data.startupName),
+    founderId: asString(data.founderId),
+    title: asString(data.title, 'Funding round'),
+    targetAmount: asNumber(data.targetAmount),
+    raisedAmount: asNumber(data.raisedAmount),
+    minInvestment: asNumber(data.minInvestment),
+    status,
+    deadline: asIso(data.deadline) || createdAt,
+    investorCount: asNumber(data.investorCount),
+    valuation: asNumber(data.valuation),
+    settlementStatus,
+    totalDistributedUsd: asNumber(data.totalDistributedUsd),
+    distributionCount: asNumber(data.distributionCount),
+    lastDistributionAt: asIso(data.lastDistributionAt) || undefined,
+    createdAt,
+  };
+}
+
+export function mapInvestment(id: string, data: FsDoc): InvestmentModel {
+  const rawPaymentStatus = data.paymentStatus;
+  const paymentStatus: InvestmentModel['paymentStatus'] =
+    rawPaymentStatus === 'under_review' || rawPaymentStatus === 'rejected' || rawPaymentStatus === 'released'
+      ? rawPaymentStatus
+      : rawPaymentStatus === 'approved' || rawPaymentStatus === 'committed'
+        ? 'approved'
+        : 'awaiting_transfer';
+
+  const rawStatus = data.status;
+  const status: InvestmentModel['status'] =
+    rawStatus === 'in_escrow' ||
+    rawStatus === 'confirmed' ||
+    rawStatus === 'failed' ||
+    rawStatus === 'refunded'
+      ? rawStatus
+      : 'pending';
+
+  const rawMethod = data.paymentMethod;
+  const paymentRail: 'safepay' | 'manual' = data.paymentRail === 'safepay' ? 'safepay' : 'manual';
+  const paymentMethod: InvestmentModel['paymentMethod'] =
+    rawMethod === 'manual_bank' || rawMethod === 'easypaisa' || rawMethod === 'stripe_card' || rawMethod === 'safepay'
+      ? rawMethod
+      : paymentRail === 'safepay'
+        ? 'safepay'
+        : 'manual_bank';
+
+  const settlement = data.escrowStatus;
+  const escrowStatus: InvestmentModel['escrowStatus'] =
+    settlement === 'held' || settlement === 'released' || settlement === 'refunded'
+      ? settlement
+      : paymentStatus === 'approved'
+        ? 'held'
+        : 'pending';
+
+  const createdAt = asIso(data.createdAt) || asIso(data.updatedAt) || new Date().toISOString();
+  return {
+    id: asString(data.id, id),
+    investorId: asString(data.investorId, asString(data.userId)),
+    investorName: asString(data.investorName, 'Investor'),
+    startupId: asString(data.startupId),
+    startupName: asString(data.startupName),
+    roundId: asString(data.roundId),
+    roundTitle: asString(data.roundTitle, asString(data.startupName)),
+    amount: asNumber(data.amount, asNumber(data.amountPkr)),
+    status,
+    paymentMethod,
+    paymentRail,
+    trackerToken: typeof data.trackerToken === 'string' ? data.trackerToken : undefined,
+    verifiedAt: asIso(data.verifiedAt) || undefined,
+    paymentReference:
+      asString(data.paymentReference) ||
+      asString(data.referenceCode) ||
+      asString(data.paymentSubmissionId) ||
+      asString(data.trackerToken) ||
+      '—',
+    paymentStatus,
+    escrowStatus,
+    blockchainTxHash:
+      typeof data.blockchainTxHash === 'string' ? data.blockchainTxHash : undefined,
+    ownershipPercent:
+      typeof data.ownershipPercent === 'number' ? data.ownershipPercent : undefined,
+    ownershipBasisPoints:
+      typeof data.ownershipBasisPoints === 'number' ? data.ownershipBasisPoints : undefined,
+    distributionStatus:
+      typeof data.distributionStatus === 'string'
+        ? (data.distributionStatus as InvestmentModel['distributionStatus'])
+        : undefined,
+    profitAmountUsd:
+      typeof data.profitAmountUsd === 'number' ? data.profitAmountUsd : undefined,
+    profitDeclaredAt: asIso(data.profitDeclaredAt) || undefined,
+    profitAlertDismissed: asBool(data.profitAlertDismissed, false),
+    createdAt,
+  };
+}
+
+export function mapNotification(id: string, data: FsDoc): NotificationModel {
+  const type =
+    data.type === 'success' || data.type === 'warning' || data.type === 'info' ? data.type : 'info';
+  const metadata = isRecord(data.data) ? data.data : isRecord(data.metadata) ? data.metadata : {};
+  const recipient = asString(data.userId);
+  return {
+    id: asString(data.id, id),
+    title: asString(data.title, 'Notification'),
+    body: asString(data.body) || asString(data.message),
+    type,
+    read: asBool(data.read, false),
+    recipientId: recipient && recipient !== 'admin_broadcast' ? recipient : undefined,
+    recipientRole: recipient === 'admin_broadcast' ? 'admin' : undefined,
+    startupId: asString(metadata.startupId) || undefined,
+    investmentId: asString(metadata.investmentId) || asString(data.investmentId) || undefined,
+    createdAt: asIso(data.createdAt) || new Date().toISOString(),
+  };
+}
+
 interface CreateStartupInput {
   name: string;
   industry: string;
@@ -131,13 +367,13 @@ interface AppContextValue {
   loginWithEmail: (
     email: string,
     password: string,
-  ) => {
+  ) => Promise<{
     ok: boolean;
     error?: string;
     requiresVerification?: boolean;
     email?: string;
     demoCode?: string;
-  };
+  }>;
   loginAsRole: (role: UserRole) => void;
   loginWithGoogle: (preferredRole?: 'investor' | 'entrepreneur') => Promise<{
     ok: boolean;
@@ -243,50 +479,106 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const generateOtpCode = () =>
     String(Math.floor(100000 + Math.random() * 900000));
 
-  const loginWithEmail = (email: string, password: string) => {
+  const loginWithEmail = async (email: string, password: string) => {
     const normalized = email.trim().toLowerCase();
     if (!normalized || !password.trim()) {
       return { ok: false, error: 'Please enter both email and password.' };
     }
-    const existing = state.users.find((u) => u.email.toLowerCase() === normalized);
-    if (!existing) {
-      return {
-        ok: false,
-        error: 'Account not found. Try a Demo Quick Sign-In role below or register.',
-      };
-    }
-    if (existing.password && existing.password !== password) {
-      return {
-        ok: false,
-        error: 'Incorrect password. Please check your credentials and try again.',
-      };
-    }
-    if (existing.emailVerified === false) {
-      const activeCode = existing.emailVerificationCode || generateOtpCode();
-      if (!existing.emailVerificationCode) {
-        setState((prev) => ({
-          ...prev,
-          users: prev.users.map((u) =>
-            u.uid === existing.uid
-              ? {
-                  ...u,
-                  emailVerificationCode: activeCode,
-                  emailVerificationSentAt: new Date().toISOString(),
-                }
-              : u,
-          ),
-        }));
+
+    try {
+      const credential = await signInWithEmailAndPassword(auth, normalized, password);
+      const fbUser = credential.user;
+      const displayName = (fbUser.displayName?.trim() || normalized.split('@')[0]).slice(0, 100);
+      const userDocPath = `users/${fbUser.uid}`;
+
+      let profile: Record<string, unknown> | null = null;
+      try {
+        const snapshot = await getDoc(doc(db, 'users', fbUser.uid));
+        if (snapshot.exists()) {
+          profile = snapshot.data();
+        }
+      } catch (fsErr) {
+        handleFirestoreError(fsErr, OperationType.GET, userDocPath);
       }
-      return {
-        ok: false,
-        requiresVerification: true,
-        email: existing.email,
-        demoCode: activeCode,
-        error: 'Please verify your email address before signing in.',
-      };
+
+      setState((prev) => {
+        const existingLocal = prev.users.find(
+          (u) => u.uid === fbUser.uid || u.email.toLowerCase() === normalized,
+        );
+        const nowIso = new Date().toISOString();
+        const profileRole = profile?.role;
+        const resolvedRole: UserRole =
+          profileRole === 'investor' || profileRole === 'entrepreneur' || profileRole === 'admin'
+            ? profileRole
+            : (existingLocal?.role ?? 'investor');
+        const resolvedName =
+          typeof profile?.displayName === 'string' && profile.displayName.trim()
+            ? profile.displayName
+            : existingLocal?.displayName || displayName;
+
+        if (existingLocal) {
+          return {
+            ...prev,
+            users: prev.users.map((u) =>
+              u.uid === existingLocal.uid
+                ? {
+                    ...u,
+                    uid: fbUser.uid,
+                    displayName: resolvedName,
+                    role: resolvedRole,
+                    emailVerified: fbUser.emailVerified,
+                  }
+                : u,
+            ),
+            currentUserId: fbUser.uid,
+          };
+        }
+
+        const newUser: UserModel = {
+          uid: fbUser.uid,
+          email: normalized,
+          displayName: resolvedName,
+          role: resolvedRole,
+          emailVerified: fbUser.emailVerified,
+          isVerified: false,
+          verificationStatus: 'unverified',
+          verificationAttempts: 0,
+          createdAt: nowIso,
+        };
+        return {
+          ...prev,
+          users: [newUser, ...prev.users],
+          currentUserId: newUser.uid,
+        };
+      });
+
+      return { ok: true };
+    } catch (err: unknown) {
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code: unknown }).code)
+          : '';
+      if (code === 'auth/invalid-credential') {
+        return { ok: false, error: 'Incorrect email or password. Please try again.' };
+      }
+      if (code === 'auth/wrong-password') {
+        return { ok: false, error: 'Incorrect password. Please try again.' };
+      }
+      if (code === 'auth/user-not-found') {
+        return { ok: false, error: 'No account found for this email address.' };
+      }
+      if (code === 'auth/invalid-email') {
+        return { ok: false, error: 'Please enter a valid email address.' };
+      }
+      if (code === 'auth/too-many-requests') {
+        return { ok: false, error: 'Too many attempts. Please try again later.' };
+      }
+      if (code === 'auth/invalid-api-key' || code === 'auth/configuration-not-found') {
+        return { ok: false, error: 'Sign-in is not configured correctly. Please contact support.' };
+      }
+      const message = err instanceof Error ? err.message : 'Unable to sign in right now.';
+      return { ok: false, error: message };
     }
-    setState((prev) => ({ ...prev, currentUserId: existing.uid }));
-    return { ok: true };
   };
 
   const loginAsRole = (role: UserRole) => {

@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { cert, getApp, getApps, initializeApp, type App, type ServiceAccount } from 'firebase-admin/app';
+import { cert, getApps, initializeApp, type App, type ServiceAccount } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore, type Firestore } from 'firebase-admin/firestore';
 
@@ -35,14 +35,19 @@ function parseServiceAccountFromEnv(): ServiceAccount | null {
  * Returns an initialized Firebase Admin app strictly for verifying ID tokens
  * (requires no IAM role; works with projectId alone).
  */
+function getOrCreateProjectApp(projectId: string, namePrefix: string): App {
+  const existing = getApps().find((app) => app.options.projectId === projectId);
+  if (existing) return existing;
+  const safeName = `${namePrefix}-${projectId}`.replace(/[^a-zA-Z0-9_-]/g, '-');
+  const named = getApps().find((app) => app.name === safeName);
+  return named ?? initializeApp({ projectId }, safeName);
+}
+
 export function getAdminAuthApp(): App | null {
-  if (getApps().length > 0) {
-    return getApp();
-  }
   const appletConfig = readAppletFirebaseConfig();
   const projectId = process.env.FIREBASE_PROJECT_ID?.trim() || appletConfig.projectId?.trim();
   if (!projectId) return null;
-  return initializeApp({ projectId });
+  return getOrCreateProjectApp(projectId, 'safepay-auth');
 }
 
 export async function verifyBearerIdToken(
@@ -78,21 +83,34 @@ export function getAdminDb(): Firestore | null {
 
   const appletConfig = readAppletFirebaseConfig();
   const projectId =
-    serviceAccount.projectId ||
     process.env.FIREBASE_PROJECT_ID?.trim() ||
+    serviceAccount.projectId ||
     appletConfig.projectId?.trim();
 
   const app =
-    getApps().length > 0
-      ? getApp()
-      : initializeApp({
-          credential: cert(serviceAccount),
-          ...(projectId ? { projectId } : {}),
-        });
+    (projectId
+      ? getApps().find((candidate) => candidate.options.projectId === projectId)
+      : undefined) ??
+    initializeApp(
+      {
+        credential: cert(serviceAccount),
+        ...(projectId ? { projectId } : {}),
+      },
+      projectId ? `safepay-db-${projectId}` : undefined,
+    );
 
+  // The non-default applet database id is only valid for the applet project.
+  // When an explicit different project (for example venturelink-dev) is used,
+  // fall back to that project's default Firestore database unless explicitly set.
+  const explicitDatabaseId = process.env.FIRESTORE_DATABASE_ID?.trim();
+  const appletDatabaseId = appletConfig.firestoreDatabaseId?.trim();
   const databaseId =
-    process.env.FIRESTORE_DATABASE_ID?.trim() ||
-    appletConfig.firestoreDatabaseId?.trim();
+    explicitDatabaseId ||
+    (projectId &&
+    appletConfig.projectId &&
+    projectId === appletConfig.projectId
+      ? appletDatabaseId
+      : undefined);
 
   if (databaseId && databaseId !== '(default)') {
     return getFirestore(app, databaseId);

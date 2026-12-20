@@ -18,9 +18,9 @@ export const LoginPage: React.FC = () => {
     code?: string;
   } | null>(null);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const res = loginWithEmail(email, password);
+    const res = await loginWithEmail(email, password);
     if (!res.ok) {
       if (res.requiresVerification && res.email) {
         setPendingVerification({ email: res.email, code: res.demoCode });

@@ -1,0 +1,89 @@
+Analyzing flutter_client...                                     
+
+warning - The receiver can't be null because of short-circuiting, so the null-aware operator '?.' can't be used - lib\core\routing\app_router.dart:111:59 - invalid_null_aware_operator
+   info - Local variables should be final - lib\core\routing\main_layout.dart:45:5 - prefer_final_locals
+   info - 'background' is deprecated and shouldn't be used. Use surface instead. This feature was deprecated after v3.18.0-0.1.pre - lib\core\theme\app_theme.dart:142:9 - deprecated_member_use
+   info - 'onBackground' is deprecated and shouldn't be used. Use onSurface instead. This feature was deprecated after v3.18.0-0.1.pre - lib\core\theme\app_theme.dart:147:9 - deprecated_member_use
+warning - Unused import: '../../../shared/widgets/loading_indicator.dart' - lib\features\admin\presentation\admin_startup_detail_screen.dart:13:8 - unused_import
+   info - Unnecessary cast - lib\features\admin\presentation\admin_startup_detail_screen.dart:110:21 - unnecessary_cast
+warning - Unused import: '../../../shared/widgets/loading_indicator.dart' - lib\features\admin\presentation\admin_startup_list_screen.dart:13:8 - unused_import
+   info - Use 'const' with the constructor to improve performance - lib\features\admin\presentation\admin_startup_list_screen.dart:87:19 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance - lib\features\auth\data\auth_repository.dart:104:13 - prefer_const_constructors
+   info - The import of 'package:flutter/foundation.dart' is unnecessary because all of the used elements are also provided by the import of 'package:flutter/material.dart' - lib\features\auth\presentation\register_screen.dart:2:8 - unnecessary_import
+   info - Use 'const' with the constructor to improve performance - lib\features\auth\presentation\splash_screen.dart:316:29 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance - lib\features\auth\presentation\splash_screen.dart:377:31 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance - lib\features\auth\presentation\splash_screen.dart:379:31 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance - lib\features\auth\presentation\splash_screen.dart:381:31 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance - lib\features\auth\presentation\splash_screen.dart:624:35 - prefer_const_constructors
+   info - Use 'const' literals as arguments to constructors of '@immutable' classes - lib\features\auth\presentation\splash_screen.dart:627:36 - prefer_const_literals_to_create_immutables
+   info - Use 'const' with the constructor to improve performance - lib\features\auth\presentation\splash_screen.dart:628:27 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance - lib\features\dashboard\presentation\admin_dashboard.dart:66:33 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance - lib\features\dashboard\presentation\admin_dashboard.dart:265:47 - prefer_const_constructors
+warning - Unused import: '../../../shared/widgets/loading_indicator.dart' - lib\features\dashboard\presentation\founder_dashboard.dart:11:8 - unused_import
+   info - Use 'const' with the constructor to improve performance - lib\features\dashboard\presentation\founder_dashboard.dart:51:33 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance - lib\features\dashboard\presentation\founder_dashboard.dart:52:33 - prefer_const_constructors
+   info - Use 'const' literals as arguments to constructors of '@immutable' classes - lib\features\dashboard\presentation\founder_dashboard.dart:53:33 - prefer_const_literals_to_create_immutables
+   info - Use 'const' with the constructor to improve performance - lib\features\dashboard\presentation\founder_dashboard.dart:442:27 - prefer_const_constructors
+warning - Unused import: '../../../shared/widgets/loading_indicator.dart' - lib\features\dashboard\presentation\investor_dashboard.dart:13:8 - unused_import
+   info - Use 'const' with the constructor to improve performance - lib\features\dashboard\presentation\investor_dashboard.dart:56:37 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance - lib\features\dashboard\presentation\investor_dashboard.dart:110:34 - prefer_const_constructors
+   info - Use 'const' literals as arguments to constructors of '@immutable' classes - lib\features\dashboard\presentation\investor_dashboard.dart:111:39 - prefer_const_literals_to_create_immutables
+warning - Unused import: '../../../services/functions_service.dart' - lib\features\funding_rounds\data\round_repository.dart:3:8 - unused_import
+   info - Use 'const' with the constructor to improve performance - lib\features\funding_rounds\data\round_repository.dart:51:13 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance - lib\features\funding_rounds\data\round_repository.dart:62:13 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance - lib\features\funding_rounds\data\round_repository.dart:68:13 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance - lib\features\funding_rounds\data\round_repository.dart:74:13 - prefer_const_constructors
+warning - Unused import: '../../startups/domain/startup_notifier.dart' - lib\features\funding_rounds\domain\round_notifier.dart:5:8 - unused_import
+warning - Duplicate import - lib\features\funding_rounds\presentation\round_detail_screen.dart:16:8 - duplicate_import
+   info - Unnecessary cast - lib\features\funding_rounds\presentation\round_detail_screen.dart:40:19 - unnecessary_cast
+   info - The import of 'dart:ui' is unnecessary because all of the used elements are also provided by the import of 'package:flutter/material.dart' - lib\features\investments\presentation\invest_screen.dart:1:8 - unnecessary_import
+warning - The value of the field 'successBg' isn't used - lib\features\investments\presentation\invest_screen.dart:33:22 - unused_field
+   info - Use 'const' with the constructor to improve performance - lib\features\investments\presentation\invest_screen.dart:221:13 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance - lib\features\investments\presentation\invest_screen.dart:222:13 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance - lib\features\investments\presentation\invest_screen.dart:223:13 - prefer_const_constructors
+   info - Unnecessary cast - lib\features\investments\presentation\invest_screen.dart:337:21 - unnecessary_cast
+   info - Use 'const' with the constructor to improve performance - lib\features\investments\presentation\invest_screen.dart:385:9 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance - lib\features\investments\presentation\invest_screen.dart:425:25 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance - lib\features\investments\presentation\invest_screen.dart:676:41 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance - lib\features\investments\presentation\invest_screen.dart:1038:21 - prefer_const_constructors
+   info - A value for optional parameter 'valueColor' isn't ever given - lib\features\investments\presentation\invest_screen.dart:1248:10 - unused_element
+   info - Don't use 'BuildContext's across async gaps - lib\features\profile\presentation\profile_screen.dart:67:7 - use_build_context_synchronously
+warning - Unused import: '../../../shared/models/startup_model.dart' - lib\features\search\domain\search_notifier.dart:4:8 - unused_import
+warning - Unused import: '../../../shared/models/funding_round_model.dart' - lib\features\search\domain\search_notifier.dart:5:8 - unused_import
+warning - Unused import: '../../../shared/enums/startup_status.dart' - lib\features\startups\data\startup_repository.dart:6:8 - unused_import
+   info - Use 'const' with the constructor to improve performance - lib\features\startups\data\startup_repository.dart:58:13 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance - lib\features\startups\data\startup_repository.dart:76:15 - prefer_const_constructors
+warning - The value of the local variable 'now' isn't used - lib\features\startups\data\startup_repository.dart:98:13 - unused_local_variable
+   info - Unnecessary cast - lib\features\startups\presentation\edit_startup_screen.dart:28:32 - unnecessary_cast
+   info - Use 'const' with the constructor to improve performance - lib\features\startups\presentation\my_startups_screen.dart:78:27 - prefer_const_constructors
+warning - Unused import: '../../funding_rounds/domain/round_notifier.dart' - lib\features\startups\presentation\startup_detail_screen.dart:6:8 - unused_import
+warning - Unused import: '../../../core/extensions/context_extensions.dart' - lib\features\startups\presentation\startup_detail_screen.dart:9:8 - unused_import
+warning - Unused import: '../../../shared/enums/user_role.dart' - lib\features\startups\presentation\startup_detail_screen.dart:10:8 - unused_import
+warning - Unused import: '../../../shared/widgets/app_button.dart' - lib\features\startups\presentation\startup_detail_screen.dart:13:8 - unused_import
+warning - Unused import: '../../../shared/widgets/loading_indicator.dart' - lib\features\startups\presentation\startup_detail_screen.dart:15:8 - unused_import
+   info - Unnecessary cast - lib\features\startups\presentation\startup_detail_screen.dart:65:19 - unnecessary_cast
+   info - Unnecessary cast - lib\features\startups\presentation\startup_detail_screen.dart:348:30 - unnecessary_cast
+warning - Unused import: '../../../core/routing/route_names.dart' - lib\features\startups\presentation\startup_list_screen.dart:7:8 - unused_import
+warning - Unused import: '../../../shared/widgets/skeleton_loader.dart' - lib\features\startups\presentation\startup_list_screen.dart:11:8 - unused_import
+   info - The private field _selectedIndustry could be 'final' - lib\features\startups\presentation\startup_list_screen.dart:29:10 - prefer_final_fields
+warning - The value of the field '_selectedIndustry' isn't used - lib\features\startups\presentation\startup_list_screen.dart:29:10 - unused_field
+   info - Use 'const' with the constructor to improve performance - lib\features\startups\presentation\startup_list_screen.dart:64:24 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance - lib\features\startups\presentation\startup_list_screen.dart:65:26 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance - lib\features\startups\presentation\startup_list_screen.dart:68:28 - prefer_const_constructors
+   info - Use 'const' literals as arguments to constructors of '@immutable' classes - lib\features\startups\presentation\startup_list_screen.dart:70:33 - prefer_const_literals_to_create_immutables
+warning - Unused import: 'package:flutter/foundation.dart' - lib\firebase_options.dart:2:8 - unused_import
+warning - Unused import: '../core/config/app_config.dart' - lib\services\firebase_service.dart:3:8 - unused_import
+warning - Unused import: 'package:cloud_functions/cloud_functions.dart' - lib\services\firebase_service.dart:4:8 - unused_import
+   info - Use 'const' with the constructor to improve performance - lib\services\functions_service.dart:25:13 - prefer_const_constructors
+warning - Unused import: 'dart:io' - lib\services\storage_service.dart:1:8 - unused_import
+warning - Unused import: '../../core/theme/app_theme.dart' - lib\shared\widgets\glass_card.dart:3:8 - unused_import
+   info - The import of 'package:flutter/services.dart' is unnecessary because all of the used elements are also provided by the import of 'dart:ui' - lib\shared\widgets\global_search_overlay.dart:3:8 - unnecessary_import
+   info - Use 'const' with the constructor to improve performance - lib\shared\widgets\shimmer_loading.dart:47:14 - prefer_const_constructors
+   info - Use 'const' literals as arguments to constructors of '@immutable' classes - lib\shared\widgets\shimmer_loading.dart:49:19 - prefer_const_literals_to_create_immutables
+   info - Use 'const' with the constructor to improve performance - lib\shared\widgets\shimmer_loading.dart:50:11 - prefer_const_constructors
+   info - Use 'const' literals as arguments to constructors of '@immutable' classes - lib\shared\widgets\shimmer_loading.dart:52:23 - prefer_const_literals_to_create_immutables
+   info - Use 'const' literals as arguments to constructors of '@immutable' classes - lib\shared\widgets\skeleton_loader.dart:53:21 - prefer_const_literals_to_create_immutables
+   info - Use 'const' with the constructor to improve performance - lib\shared\widgets\venture_card.dart:237:18 - prefer_const_constructors
+   info - Dependencies not sorted alphabetically - pubspec.yaml:14:3 - sort_pub_dependencies
+   info - Dependencies not sorted alphabetically - pubspec.yaml:54:3 - sort_pub_dependencies
+

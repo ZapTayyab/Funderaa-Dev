@@ -61,7 +61,7 @@ async function startServer() {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Funderaa server listening on http://0.0.0.0:${PORT}`);
+    console.log(`Funderaa server listening on http://localhost:3000`);
   });
 }
 

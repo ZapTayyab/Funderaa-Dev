@@ -18,6 +18,19 @@ export interface CreateCheckoutInput {
   clientType?: 'web' | 'mobile';
   returnUrl?: string;
   cancelUrl?: string;
+  // Optional Flutter/mobile USD ledger metadata. Existing web callers can
+  // omit all of these and keep the original PKR behaviour.
+  amountUsd?: number;
+  currency?: 'usd';
+  investorName?: string;
+  startupName?: string;
+  roundTitle?: string;
+  startupLogoUrl?: string;
+  investorProcessingFeeAmount?: number;
+  platformSuccessFeeAmount?: number;
+  totalChargeAmount?: number;
+  exchangeRate?: number;
+  source?: 'flutter_client' | 'web';
 }
 
 export interface CreateCheckoutSuccess {
@@ -120,6 +133,47 @@ export function validateCreateCheckoutInput(payload: unknown): {
     return { ok: false, error: 'cancelUrl must use https:, http:, or funderaa://payment/.' };
   }
 
+  const optionalNumber = (value: unknown, field: string): { ok: true; value?: number } | { ok: false; error: string } => {
+    if (value === undefined || value === null || value === '') return { ok: true };
+    const parsed = typeof value === 'string' ? Number(value) : value;
+    if (typeof parsed !== 'number' || !Number.isFinite(parsed) || parsed < 0) {
+      return { ok: false, error: `${field} must be a non-negative number.` };
+    }
+    return { ok: true, value: parsed };
+  };
+
+  const amountUsd = optionalNumber(body.amountUsd, 'amountUsd');
+  if (!amountUsd.ok) return { ok: false, error: amountUsd.error };
+  const totalChargeAmount = optionalNumber(body.totalChargeAmount, 'totalChargeAmount');
+  if (!totalChargeAmount.ok) return { ok: false, error: totalChargeAmount.error };
+  const investorProcessingFeeAmount = optionalNumber(body.investorProcessingFeeAmount, 'investorProcessingFeeAmount');
+  if (!investorProcessingFeeAmount.ok) return { ok: false, error: investorProcessingFeeAmount.error };
+  const platformSuccessFeeAmount = optionalNumber(body.platformSuccessFeeAmount, 'platformSuccessFeeAmount');
+  if (!platformSuccessFeeAmount.ok) return { ok: false, error: platformSuccessFeeAmount.error };
+  const exchangeRate = optionalNumber(body.exchangeRate, 'exchangeRate');
+  if (!exchangeRate.ok) return { ok: false, error: exchangeRate.error };
+
+  if (amountUsd.value !== undefined && amountUsd.value <= 0) {
+    return { ok: false, error: 'amountUsd must be greater than 0.' };
+  }
+  if (exchangeRate.value !== undefined && exchangeRate.value <= 0) {
+    return { ok: false, error: 'exchangeRate must be greater than 0.' };
+  }
+
+  const optionalText = (value: unknown, max = 180): string | undefined =>
+    typeof value === 'string' && value.trim() ? value.trim().slice(0, max) : undefined;
+  const optionalLogoUrl = (value: unknown): string | undefined => {
+    const text = optionalText(value, 500);
+    return text && /^https?:\/\//i.test(text) ? text : undefined;
+  };
+
+  const currency = amountUsd.value !== undefined || body.currency !== undefined ? 'usd' : undefined;
+  if (body.currency !== undefined && body.currency !== 'usd') {
+    return { ok: false, error: 'currency must be usd when provided.' };
+  }
+
+  const source = body.source === 'flutter_client' ? 'flutter_client' : body.source === 'web' ? 'web' : undefined;
+
   return {
     ok: true,
     data: {
@@ -131,6 +185,17 @@ export function validateCreateCheckoutInput(payload: unknown): {
       clientType,
       returnUrl,
       cancelUrl,
+      amountUsd: amountUsd.value,
+      currency,
+      investorName: optionalText(body.investorName, 120),
+      startupName: optionalText(body.startupName, 160),
+      roundTitle: optionalText(body.roundTitle, 160),
+      startupLogoUrl: optionalLogoUrl(body.startupLogoUrl),
+      investorProcessingFeeAmount: investorProcessingFeeAmount.value,
+      platformSuccessFeeAmount: platformSuccessFeeAmount.value,
+      totalChargeAmount: totalChargeAmount.value,
+      exchangeRate: exchangeRate.value,
+      source,
     },
   };
 }
@@ -193,9 +258,27 @@ export async function handleCreateCheckout(
           roundId: input.roundId,
           startupId: input.startupId,
           userId: input.userId,
+          investorId: input.userId,
           investorEmail: input.investorEmail,
           amountPkr: input.amountPkr,
           orderId,
+          ...(input.amountUsd !== undefined ? { amountUsd: input.amountUsd } : {}),
+          ...(input.currency ? { currency: input.currency } : {}),
+          ...(input.investorName ? { investorName: input.investorName } : {}),
+          ...(input.startupName ? { startupName: input.startupName } : {}),
+          ...(input.roundTitle ? { roundTitle: input.roundTitle } : {}),
+          ...(input.startupLogoUrl ? { startupLogoUrl: input.startupLogoUrl } : {}),
+          ...(input.investorProcessingFeeAmount !== undefined
+            ? { investorProcessingFeeAmount: input.investorProcessingFeeAmount }
+            : {}),
+          ...(input.platformSuccessFeeAmount !== undefined
+            ? { platformSuccessFeeAmount: input.platformSuccessFeeAmount }
+            : {}),
+          ...(input.totalChargeAmount !== undefined
+            ? { totalChargeAmount: input.totalChargeAmount }
+            : {}),
+          ...(input.exchangeRate !== undefined ? { exchangeRate: input.exchangeRate } : {}),
+          ...(input.source ? { source: input.source } : {}),
         },
       }),
     });
