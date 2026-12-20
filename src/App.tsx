@@ -61,7 +61,7 @@ function DashboardRouter() {
   const { currentUser } = useApp();
   if (!currentUser) return <Navigate to="/login" replace />;
   if (currentUser.role === 'entrepreneur') return <FounderDashboard />;
-  if (currentUser.role === 'admin') return <AdminDashboard />;
+  if (currentUser.role === 'admin') return <AdminDashboard mode="overview" />;
   return <InvestorDashboard />;
 }
 
@@ -147,7 +147,7 @@ export function App() {
                 path="/admin/queue"
                 element={
                   <ProtectedShell>
-                    <AdminDashboard />
+                    <AdminDashboard mode="moderation" />
                   </ProtectedShell>
                 }
               />
