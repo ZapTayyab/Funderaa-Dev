@@ -332,7 +332,13 @@ interface CreateStartupInput {
   website: string;
   bannerUrl: string;
   businessRegNumber?: string;
+  countryOfRegistration?: string;
+  yearFounded?: number;
+  businessType?: string;
   monthlyRevenue?: string;
+  customerCount?: number;
+  useOfFunds?: Record<string, number>;
+  documentsVerified?: boolean;
   description: string;
 }
 
@@ -897,6 +903,34 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (!currentUser) return null;
     const nowIso = new Date().toISOString();
     const num = Math.floor(105000 + Math.random() * 89000);
+    const riskFlags: string[] = [];
+    let riskScore = 10;
+    if (!currentUser.isVerified) {
+      riskFlags.push('Founder KYC Pending');
+      riskScore += 18;
+    }
+    if (!input.documentsVerified) {
+      riskFlags.push('Documents Unconfirmed');
+      riskScore += 15;
+    }
+    if (!input.businessRegNumber?.trim()) {
+      riskFlags.push('Missing Registration #');
+      riskScore += 12;
+    }
+    const revText = (input.monthlyRevenue ?? '').toLowerCase();
+    if (!revText || revText.includes('pre-revenue') || revText === '$0' || revText === '0') {
+      riskFlags.push('Pre-Revenue Stage');
+      riskScore += 10;
+    }
+    if ((input.customerCount ?? 0) === 0) {
+      riskFlags.push('No Active Customers Yet');
+      riskScore += 8;
+    }
+    if (input.currentStage === 'Pre-Seed') {
+      riskScore += 5;
+    }
+    riskScore = Math.min(95, riskScore);
+
     const startup: StartupModel = {
       id: `startup-${Date.now()}`,
       startupNumber: `FDR-${num}`,
@@ -913,12 +947,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       website: input.website,
       bannerUrl: input.bannerUrl,
       businessRegNumber: input.businessRegNumber,
+      countryOfRegistration: input.countryOfRegistration,
+      yearFounded: input.yearFounded,
+      businessType: input.businessType,
       monthlyRevenue: input.monthlyRevenue,
+      customerCount: input.customerCount,
+      useOfFunds: input.useOfFunds,
       description: input.description,
       status: 'pending',
-      riskScore: 15,
-      riskFlags: [],
-      documentsVerified: true,
+      riskScore,
+      riskFlags,
+      documentsVerified: Boolean(input.documentsVerified),
       createdAt: nowIso,
       updatedAt: nowIso,
     };
